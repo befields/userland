@@ -15,11 +15,12 @@ const parts = {
   framework: part('web.framework.js'), wasm: part('web.wasm'), data: part('web.data'),
 };
 let html = shell
-  .replace('/*@VERSION@*/', version)
+  .replaceAll('/*@VERSION@*/', version) // twice: the loading screen and Unity's productVersion
   .replace('/*@LOADER@*/', () => parts.loader)
   .replace('"@FRAMEWORK@"', () => JSON.stringify(parts.framework))
   .replace('"@WASM@"', () => JSON.stringify(parts.wasm))
   .replace('"@DATA@"', () => JSON.stringify(parts.data));
+if (/\/\*@(VERSION|LOADER)@\*\/|"@(FRAMEWORK|WASM|DATA)@"/.test(html)) throw new Error('a placeholder in web/shell.html was not filled');
 const out = join(root, 'userland.html');
 writeFileSync(out, html);
 console.log(`wrote userland.html: ${(html.length / 1048576).toFixed(1)} MB`);
