@@ -17,3 +17,9 @@ The world, every character and the boss are 3D shapes built in code for this gam
 The game code, maps, writing and interface are original work made for this game. The QR encoder is carried over from Benny Fields' Gatekeeper (via Idempotent), ported to C#.
 
 Linux, systemd and the command names belong to their projects; man page quotes in `docs/facts.md` are short quotations with links to the source.
+
+## Licence
+
+The code, original art, music, sound effects, levels and text in this repository are licensed under the Apache License 2.0 (see `LICENSE`). These are not covered by it and keep their own terms:
+- the Red Hat fonts (SIL Open Font License 1.1, see `licenses/`);
+- the Unity runtime inside `userland.html` and the Linux build (Unity Technologies' software, see above).

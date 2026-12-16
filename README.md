@@ -77,3 +77,7 @@ Screenshots go to `~/.cache/userland-build/shots`.
 - [`docs/facts.md`](docs/facts.md): every fact and its source.
 - [`docs/security.md`](docs/security.md): the OWASP review.
 - [`NOTICE.md`](NOTICE.md): fonts, the Unity runtime, art and music.
+
+## Licence
+
+Apache License 2.0 for the code and original content (see `LICENSE`); the exceptions are listed in `NOTICE.md`. To help, see `CONTRIBUTING.md`.
