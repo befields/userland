@@ -18,9 +18,13 @@ function holdInput(page) {
   page.mouse.click = (x, y, o = {}) => click(x, y, { delay: PRESS_MS, ...o });
   return page;
 }
+// WebGL backend. The default is Chrome's own SwiftShader; USERLAND_GL_ARGS replaces those flags, for example
+// "--use-angle=vulkan --enable-features=Vulkan --ignore-gpu-blocklist" with Mesa's lavapipe, which is several
+// times faster than SwiftShader on a machine with few cores (CI uses it).
+const GL_ARGS = process.env.USERLAND_GL_ARGS ? process.env.USERLAND_GL_ARGS.split(/\s+/).filter(Boolean) : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'];
 async function launch({ autoplay = 'free' } = {}) {
   const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new', protocolTimeout: 240000,
-    args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', autoplay === 'gesture' ? '--autoplay-policy=user-gesture-required' : '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
+    args: ['--no-sandbox', ...GL_ARGS, autoplay === 'gesture' ? '--autoplay-policy=user-gesture-required' : '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
   const newPage = browser.newPage.bind(browser); browser.newPage = async (...a) => holdInput(await newPage(...a));
   return browser;
 }
