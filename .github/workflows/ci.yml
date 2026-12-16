@@ -91,7 +91,11 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q mesa-vulkan-drivers libvulkan1 vulkan-tools
-          VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json vulkaninfo --summary | grep -E "apiVersion|deviceName|driverName" || true
+          ls /usr/share/vulkan/icd.d/
+          icd=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1)
+          [ -n "$icd" ] || { echo "::error::lavapipe's Vulkan driver file was not found"; exit 1; }
+          echo "VK_ICD_FILENAMES=$icd" >> "$GITHUB_ENV"
+          VK_ICD_FILENAMES="$icd" vulkaninfo --summary | grep -E "apiVersion|deviceName|driverName"
       - name: Show the Chrome version
         run: /usr/bin/google-chrome --version
       - name: Run the ${{ matrix.group }} group in headless Chrome
@@ -99,7 +103,6 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
           USERLAND_VERBOSE: "1"
           USERLAND_GL_ARGS: --use-angle=vulkan --enable-features=Vulkan --ignore-gpu-blocklist
-          VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.x86_64.json
           # Hold each key press and click for 150 ms, as a finger does, so a press always spans a
           # frame even at software rendering's frame rate (the verbose log prints the rate).
           USERLAND_PRESS_MS: "150"
