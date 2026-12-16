@@ -12,4 +12,4 @@ The game is a single offline HTML file (the Unity WebGL runtime and the game, pa
 
 ## How it's checked
 
-Every push to main and every pull request runs CodeQL (JavaScript, C# and the workflows), a dependency review, `npm audit`, a gitleaks secret scan of the full history and an OWASP ZAP baseline scan of the committed `userland.html`. OpenSSF Scorecard runs weekly. CI can't rebuild the Unity player (that needs a Unity licence), so the browser tests and the ZAP scan run against the committed build; see the README.
+Every push to main and every pull request runs CodeQL (JavaScript, C# and the workflows), a dependency review and a gitleaks secret scan of the full history. An OWASP ZAP baseline scan of the committed `userland.html` runs on every push to main and weekly. Dependabot alerts on vulnerable dependencies and opens pull requests to fix them. OpenSSF Scorecard runs weekly. CI can't rebuild the Unity player (that needs a Unity licence), so the browser tests and the ZAP scan run against the committed build; see the README.
