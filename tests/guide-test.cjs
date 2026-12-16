@@ -35,7 +35,10 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
     s = await cmd(page, { cmd: 'noop' }); if (s.screen === 'dialog') { await closeDialogs(page); continue; }
     if (s.goalCmd && s.goal + s.goalCmd === last) {
       const has = (await L.buttons(page)).some((x) => x.t === 'Type it for me');
-      if (has) { await click(page, 'Type it for me'); const t = await cmd(page, { cmd: 'noop' }); if (t.promptText !== s.goalCmd && !(/^kill \d+$/.test(s.goalCmd) && /^kill \d+$/.test(t.promptText))) { // moving targets: the nearest PID can change between reading and clicking
+      if (has) { await click(page, 'Type it for me');
+        // Unity fills the prompt on its next frame, which on a software-rendered runner can come after the
+        // click's fixed wait, so wait (up to 5 s) for the prompt to change before checking what it says.
+        let t = await cmd(page, { cmd: 'noop' }); for (let i = 0; i < 25 && !t.promptText; i++) { await pause(200); t = await cmd(page, { cmd: 'noop' }); } if (t.promptText !== s.goalCmd && !(/^kill \d+$/.test(s.goalCmd) && /^kill \d+$/.test(t.promptText))) { // moving targets: the nearest PID can change between reading and clicking
          ok(false, `Type it for me fills "${s.goalCmd}" (got "${t.promptText}")`); break; } await page.keyboard.press('Enter'); await pause(500); }
       else await L.type(page, s.goalCmd);
     } else if (side !== 'nopath') {
