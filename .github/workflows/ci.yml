@@ -91,9 +91,10 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
           USERLAND_VERBOSE: "1"
-          # Hold each key press and click for 80 ms, as a finger does: the runner draws far fewer
-          # frames a second than a desktop, and an instant press can fall between two frames.
-          USERLAND_PRESS_MS: "80"
+          # Hold each key press and click for longer than a frame. With software WebGL the runner
+          # draws about 2 frames a second (the verbose log prints the rate), so an instant press, or
+          # a short one, can start and end between two frames and Unity never sees it.
+          USERLAND_PRESS_MS: "700"
           MAGICK: convert
           USERLAND_SHOTS: ${{ github.workspace }}/shots
           GROUP: ${{ matrix.group }}
