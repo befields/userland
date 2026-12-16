@@ -122,7 +122,7 @@ node tests/run-all.cjs world ui  # some groups
 | `offline` | The CSP, no network, file size, and the QR codes against the reference encoder |
 | `sizes-dark`, `sizes-light` | 8 screen sizes from 390×844 to 2560×1440, every screen (the Bazaar's lair and done card too), with and without the pad: nothing off the edge, clipped, too small or missing a glyph |
 
-Screenshots go to `~/.cache/userland-build/shots` (set `USERLAND_SHOTS` for another folder) and are scaled with ImageMagick 7's `magick` (`MAGICK=convert` for ImageMagick 6). On a slow machine, `USERLAND_PRESS_MS=80` holds each key press and click for 80 ms, as a finger does, so Unity sees it even at a low frame rate; CI sets it.
+Screenshots go to `~/.cache/userland-build/shots` (set `USERLAND_SHOTS` for another folder) and are scaled with ImageMagick 7's `magick` (`MAGICK=convert` for ImageMagick 6). On a slow machine, `USERLAND_PRESS_MS=n` holds each key press and click for n ms, so Unity sees it even at a low frame rate: Unity reads input once a frame, and an instant press can fall between two frames. CI's runners draw about 2 frames a second with software WebGL, so CI sets it to 700.
 
 ### In CI
 
