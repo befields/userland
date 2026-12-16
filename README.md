@@ -1,10 +1,39 @@
+<div align="center">
+
+<a href="https://befields.github.io/arcade-remix/#play=userland"><img src="docs/screenshots/home-night.webp" alt="Userland: a glowing 3D home directory at night, the process standing by the README stone, the Goal box at the top and the shell prompt at the bottom" width="800"></a>
+
 # Userland
 
-A small top-down adventure about Linux. You are a freshly started process in someone's home directory. Commands are your tools: each one you find opens new ground. `cat` reads the stones, `kill` stops runaway processes, `ls -a` shows the hidden path, `chmod +x` makes a bridge script run, and `cd` takes you back to places you've been. The first dungeon is the Unit Vault (systemd): start units in the right order, read the journal, and calm the hung daemon at the bottom. Then the Package Bazaar (`/usr`) opens: ask the RPM database what is installed with `rpm`, then find, install, undo and clean up packages with `dnf`, until `dnf autoremove` clears the hydra of orphaned libraries. See [`docs/region-2-bazaar.md`](docs/region-2-bazaar.md).
+**A small adventure inside a Linux system, where real commands are your items.**
 
-Every Linux and RHEL fact the game teaches is checked against docs.redhat.com or the man pages; see [`docs/facts.md`](docs/facts.md).
+[![Play in your browser](https://img.shields.io/badge/play-in_your_browser-37a3a3)](https://befields.github.io/arcade-remix/#play=userland)
+[![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
+[![One HTML file](https://img.shields.io/badge/one-HTML_file-555)](userland.html)
+[![Works offline](https://img.shields.io/badge/works-offline-2e7d32)](docs/security.md)
 
-## Play
+### [▶ Play now](https://befields.github.io/arcade-remix/#play=userland)
+
+</div>
+
+## What it is
+
+You are a freshly started process in someone's home directory. Commands are your tools: each one you find opens new ground. `cat` reads the stones, `kill` stops runaway processes, `ls -a` shows the hidden path, `chmod +x` makes a bridge script run, and `cd` takes you back to places you've been.
+
+The first dungeon is the Unit Vault (systemd): start units in the right order, read the journal, and calm the hung daemon at the bottom. Then the Package Bazaar (`/usr`) opens: ask the RPM database what is installed with `rpm`, then find, install, undo and clean up packages with `dnf`, until `dnf autoremove` clears the hydra of orphaned libraries. See [`docs/region-2-bazaar.md`](docs/region-2-bazaar.md).
+
+Adventure · Linux, RHEL · 20+ minutes · 1 player · keyboard, mouse, touch or gamepad.
+
+## What you'll learn
+
+- Shell basics: reading files with `cat`, listing hidden files with `ls -a`, moving around with `cd`
+- Processes and signals: `kill`, TERM and KILL
+- Permissions: `chmod +x` to make a script run
+- systemd units: starting them in the right order and reading the journal
+- Packages: `rpm -q` and `rpm -qf`, then `dnf search`, `install`, `history`, `undo`, `provides` and `autoremove`
+
+Every Linux and RHEL fact the game teaches is checked against docs.redhat.com or the man pages; see [`docs/facts.md`](docs/facts.md). The ability book links each command to its source.
+
+## How to play
 
 Open `userland.html` in Chrome, Edge or Firefox. It's one offline file: no network, no install.
 
@@ -25,13 +54,34 @@ Open `userland.html` in Chrome, Edge or Firefox. It's one offline file: no netwo
 | M | Pause motion |
 | Esc | Menu |
 
-Touch screens get an on-screen pad; gamepads work too (A uses, X throws, Y opens the command list, Start opens the menu). Three save slots.
+| Input | How |
+| --- | --- |
+| Mouse | Click or tap where you want to walk; click a runaway to put its `kill` command in the prompt |
+| Touch | An on-screen pad |
+| Gamepad | A uses, X throws, Y opens the command list, Start opens the menu |
+
+Three save slots.
 
 ### Booth mode
 
 `userland.html?booth` (or the **Userland Booth** launcher) runs a 3-minute route for events: an attract screen, then cat, kill, ls -a and the forking copies, then an end card with today's top 10. It goes back to the attract screen after a minute without input and saves no games. **Ctrl+Alt+S** opens the staff menu (reset the board, set a 4-digit PIN, leave booth mode).
 
-## Install on Linux
+## Screenshots
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/title.webp" alt="The title screen: three save slots, How to play, Ability book and Settings over the night-time world"></td>
+    <td><img src="docs/screenshots/home-day.webp" alt="The home directory in the light look, after ls -a has shown the hidden path"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/package-bazaar.webp" alt="The lair of orphaned libraries in /usr/lib64, with rpm -q libmoss in the shell"></td>
+    <td><img src="docs/screenshots/ability-book.webp" alt="The ability book: cat, kill, ls, chmod and cd, each with its usage and man page link"></td>
+  </tr>
+</table>
+
+## Run it
+
+Open `userland.html` in a browser. To install it on Linux:
 
 ```bash
 tools/install-linux.sh
@@ -48,8 +98,6 @@ npm ci
 node tools/build.mjs            # maps, Unity WebGL build, pack into userland.html
 node tools/build.mjs --linux    # also the native Linux build in build/linux/
 ```
-
-The whole game is built from code at runtime: the maps are ASCII files written by `tools/maps/make-maps.py`, the world and every model are 3D, built from the map and simple shapes in `World3D.cs` (lit and glowing in the style of Cluster Crossing, with a night and a day look), the music is synthesized in `Synth.cs`, and the interface is UI Toolkit built in `GameHud.cs`. `tools/pack-web.mjs` turns Unity's WebGL output into the single file.
 
 ## Test
 
@@ -72,12 +120,52 @@ node tests/run-all.cjs world ui  # some groups
 
 Screenshots go to `~/.cache/userland-build/shots`.
 
-## Docs
+## How it's made
+
+The whole game is built from code at runtime: the maps are ASCII files written by `tools/maps/make-maps.py`, the world and every model are 3D, built from the map and simple shapes in `World3D.cs` (lit and glowing in the style of Cluster Crossing, with a night and a day look), the music is synthesized in `Synth.cs`, and the interface is UI Toolkit built in `GameHud.cs`. `tools/pack-web.mjs` turns Unity's WebGL output into the single file.
+
+```
+userland.html          the game, one offline file
+game/                  the Unity 6 project
+  Assets/Scripts/      Game, GameShell, GameHud, GameGuide, World3D, Synth, Content, ...
+  Assets/Shaders/      the world shader and the glow pass
+  Assets/Resources/    maps, materials, UI styles, Red Hat fonts
+tools/                 build.mjs, pack-web.mjs, install-linux.sh, maps/make-maps.py
+web/shell.html         the page the WebGL build is packed into
+tests/                 the headless test groups (run-all.cjs)
+docs/                  facts, the Package Bazaar, the security review, screenshots
+icon/                  the app icon
+```
+
+### Docs
 
 - [`docs/facts.md`](docs/facts.md): every fact and its source.
+- [`docs/region-2-bazaar.md`](docs/region-2-bazaar.md): the Package Bazaar.
 - [`docs/security.md`](docs/security.md): the OWASP review.
 - [`NOTICE.md`](NOTICE.md): fonts, the Unity runtime, art and music.
 
+## Contribute
+
+Small pull requests are easiest to review: one idea per pull request. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the house rules (one offline file, every fact checked, original work only).
+
+**Help wanted:**
+
+- A new region of the file system
+- Puzzles for a command
+- 3D props built from shapes
+- Hints and lessons
+
+**Found a bug?** Open an issue with what you did, what you expected and what happened, plus your browser and screen size. A screenshot helps.
+
+## Part of the Red Hat Arcade Remix
+
+Userland is one of the games in the [Red Hat Arcade Remix](https://befields.github.io/arcade-remix/), free browser games about Red Hat and open source technology. Every game is one offline HTML file and open for contributions. The arcade's code is at [github.com/befields/arcade-remix](https://github.com/befields/arcade-remix).
+
 ## Licence
 
-Apache License 2.0 for the code and original content (see `LICENSE`); the exceptions are listed in `NOTICE.md`. To help, see `CONTRIBUTING.md`.
+Apache License 2.0 for the code, original art, music, sound effects, levels and text (see [`LICENSE`](LICENSE)). These are not covered by it and keep their own terms, as listed in [`NOTICE.md`](NOTICE.md):
+
+- the Red Hat fonts (Red Hat Display, Red Hat Text and Red Hat Mono, embedded unchanged), under the SIL Open Font License 1.1 with Reserved Font Name "Red Hat" (see [`licenses/`](licenses/));
+- the Unity runtime inside `userland.html` and the native Linux build, which is Unity Technologies' software used under the Unity Editor Software Terms and isn't covered by any license of this repository. "Unity" is a trademark of Unity Technologies.
+
+To help, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
