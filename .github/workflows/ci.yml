@@ -47,9 +47,17 @@ jobs:
         run: node tools/unpack-web.mjs
       - name: Pack userland.html
         run: npm run pack
+      # gzip output depends on the zlib inside Node, so the packed bytes can differ between Node builds
+      # even when nothing changed. If they do, compare what's inside instead: the page around the parts
+      # (unpack-web.mjs checks it against web/shell.html) and every unpacked part, byte for byte.
       - name: Check the committed userland.html matches
         run: |
-          git diff --exit-code --stat -- userland.html || { echo "::error::userland.html is out of date. Run npm run pack (or npm run build after changing game/) and commit the result."; exit 1; }
+          if git diff --quiet -- userland.html; then echo "userland.html matches byte for byte"; exit 0; fi
+          git show HEAD:userland.html > /tmp/committed.html
+          node tools/unpack-web.mjs /tmp/committed.html /tmp/committed
+          node tools/unpack-web.mjs userland.html /tmp/repacked
+          diff -r /tmp/committed /tmp/repacked || { echo "::error::userland.html is out of date. Run npm run pack (or npm run build after changing game/) and commit the result."; exit 1; }
+          echo "userland.html matches: same page and same Unity build inside (only the gzip bytes differ, from a different zlib)"
 
   browser:
     name: Browser tests (${{ matrix.group }})
@@ -72,11 +80,21 @@ jobs:
           cache: npm
       - name: Install test tools
         run: npm ci
+      - name: Install ImageMagick (the sizes groups scale their screenshots with it)
+        if: startsWith(matrix.group, 'sizes')
+        run: |
+          command -v convert || { sudo apt-get update -q && sudo apt-get install -y -q imagemagick; }
       # tests/lib.cjs already starts Chrome with software WebGL (SwiftShader), so no GPU is needed.
+      - name: Show the Chrome version
+        run: /usr/bin/google-chrome --version
       - name: Run the ${{ matrix.group }} group in headless Chrome
         env:
           CHROME_PATH: /usr/bin/google-chrome
           USERLAND_VERBOSE: "1"
+          # Hold each key press and click for 80 ms, as a finger does: the runner draws far fewer
+          # frames a second than a desktop, and an instant press can fall between two frames.
+          USERLAND_PRESS_MS: "80"
+          MAGICK: convert
           USERLAND_SHOTS: ${{ github.workspace }}/shots
           GROUP: ${{ matrix.group }}
         run: node tests/run-all.cjs "$GROUP"

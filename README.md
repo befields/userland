@@ -122,13 +122,13 @@ node tests/run-all.cjs world ui  # some groups
 | `offline` | The CSP, no network, file size, and the QR codes against the reference encoder |
 | `sizes-dark`, `sizes-light` | 8 screen sizes from 390×844 to 2560×1440, every screen (the Bazaar's lair and done card too), with and without the pad: nothing off the edge, clipped, too small or missing a glyph |
 
-Screenshots go to `~/.cache/userland-build/shots` (set `USERLAND_SHOTS` for another folder).
+Screenshots go to `~/.cache/userland-build/shots` (set `USERLAND_SHOTS` for another folder) and are scaled with ImageMagick 7's `magick` (`MAGICK=convert` for ImageMagick 6). On a slow machine, `USERLAND_PRESS_MS=80` holds each key press and click for 80 ms, as a finger does, so Unity sees it even at a low frame rate; CI sets it.
 
 ### In CI
 
 CI runs everything on every pull request and every push to main, on GitHub-hosted runners: every test group above in headless Chrome with software WebGL (one job per group), and the security scans (CodeQL for the JavaScript, the C# and the workflows, dependency review, `npm audit`, a gitleaks secret scan and an OWASP ZAP baseline scan of the game).
 
-**What CI doesn't rebuild:** the Unity player. Building it needs the Unity editor and a Unity licence, which GitHub-hosted runners don't have, so CI never compiles `game/`. The tests run against the committed `userland.html`, the same file players get. What the repository's own tools make is rebuilt and checked: CI redraws the maps with `tools/maps/make-maps.py`, takes the Unity build back out of `userland.html` with `tools/unpack-web.mjs`, packs it again with `tools/pack-web.mjs`, and fails if the maps or `userland.html` differ from what's committed. So after changing anything in `game/`, run `node tools/build.mjs` and commit the new `userland.html` with the change.
+**What CI doesn't rebuild:** the Unity player. Building it needs the Unity editor and a Unity licence, which GitHub-hosted runners don't have, so CI never compiles `game/`. The tests run against the committed `userland.html`, the same file players get. What the repository's own tools make is rebuilt and checked: CI redraws the maps with `tools/maps/make-maps.py`, takes the Unity build back out of `userland.html` with `tools/unpack-web.mjs`, packs it again with `tools/pack-web.mjs`, and fails if the maps or `userland.html` differ from what's committed (if only the gzip bytes differ, because the runner's Node has a different zlib, it compares the page and every unpacked part instead). So after changing anything in `game/`, run `node tools/build.mjs` and commit the new `userland.html` with the change.
 
 ## How it's made
 

@@ -6,9 +6,23 @@ const FILE = process.env.USERLAND_FILE || path.join(__dirname, '..', 'userland.h
 let passed = 0;
 function ok(cond, msg) { if (!cond) { console.error(`FAIL: ${msg}`); process.exitCode = 1; throw new Error(msg); } passed++; console.log(`ok  ${msg}`); }
 // autoplay: 'gesture' is Chrome's normal rule (sound starts only after a click or key), as players have it.
+// USERLAND_PRESS_MS=n holds every key press and mouse click for n ms, as a person's finger does. Unity reads
+// input once a frame, so on a slow machine (software WebGL on a small CI runner) an instant press can fall
+// between two frames and never be seen. Off (0) by default.
+const PRESS_MS = Math.max(0, +process.env.USERLAND_PRESS_MS || 0);
+function holdInput(page) {
+  if (!PRESS_MS) return page;
+  const press = page.keyboard.press.bind(page.keyboard), type = page.keyboard.type.bind(page.keyboard), click = page.mouse.click.bind(page.mouse);
+  page.keyboard.press = (key, o = {}) => press(key, { delay: PRESS_MS, ...o });
+  page.keyboard.type = (text, o = {}) => type(text, { delay: PRESS_MS, ...o });
+  page.mouse.click = (x, y, o = {}) => click(x, y, { delay: PRESS_MS, ...o });
+  return page;
+}
 async function launch({ autoplay = 'free' } = {}) {
-  return puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new', protocolTimeout: 240000,
+  const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new', protocolTimeout: 240000,
     args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', autoplay === 'gesture' ? '--autoplay-policy=user-gesture-required' : '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
+  const newPage = browser.newPage.bind(browser); browser.newPage = async (...a) => holdInput(await newPage(...a));
+  return browser;
 }
 async function open(browser, { w = 1440, h = 900, query = '?test', settings = { motion: false, music: false, sfx: false, motionSet: true }, store = {}, dpr = 1 } = {}) {
   const page = await browser.newPage();
@@ -29,6 +43,7 @@ async function open(browser, { w = 1440, h = 900, query = '?test', settings = { 
   await page.goto('file://' + FILE + query);
   await page.removeScriptToEvaluateOnNewDocument(seed.identifier); // seed once: a reload keeps what the game saved
   await page.waitForFunction(() => window.userland && window.userland.ready, { timeout: 120000, polling: 200 });
+  if (process.env.USERLAND_VERBOSE) console.log(`(frame rate here: ${await page.evaluate(() => new Promise((r) => { let n = 0; const t0 = performance.now(); const f = () => (++n, performance.now() - t0 < 1000 ? requestAnimationFrame(f) : r(n)); requestAnimationFrame(f); }))} fps)`);
   return page;
 }
 // The loudest sample a player would hear over the next ms milliseconds (0 = silence).
@@ -79,10 +94,11 @@ async function walk(page, x, y, what) {
 async function type(page, text) { return cmd(page, { cmd: 'type', text }); }
 async function closeDialogs(page) { return cmd(page, { cmd: 'closeall' }); }
 function clean(page, what) { ok(page.errors.length === 0, `${what}: no page errors ${page.errors.slice(0, 3).join(' | ')}`); ok(page.net.length === 0, `${what}: no network requests ${page.net.join(' ')}`); }
+// Screenshots are scaled with ImageMagick 7's magick; MAGICK=convert uses ImageMagick 6 (Ubuntu's) instead.
 async function shot(page, file) {
   const { execFileSync } = require('child_process');
   const raw = file.replace(/\.jpg$/, '.png'); await page.screenshot({ path: raw });
-  execFileSync('magick', [raw, '-resize', '1000x1000>', '-quality', '82', file]); require('fs').unlinkSync(raw);
+  execFileSync(process.env.MAGICK || 'magick', [raw, '-resize', '1000x1000>', '-quality', '82', file]); require('fs').unlinkSync(raw);
 }
 function done() { console.log(`${passed} passed`); }
 module.exports = { ok, launch, open, state, cmd, until, walk, type, closeDialogs, clean, shot, done, level, buttons, click, FILE };
