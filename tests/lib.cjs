@@ -1,0 +1,88 @@
+// Shared test helpers: headless Chrome (software WebGL), open userland.html with a clean store,
+// drive the game through its test hook, fail on page errors or any network request.
+const path = require('path');
+const puppeteer = require('puppeteer-core');
+const FILE = process.env.USERLAND_FILE || path.join(__dirname, '..', 'userland.html');
+let passed = 0;
+function ok(cond, msg) { if (!cond) { console.error(`FAIL: ${msg}`); process.exitCode = 1; throw new Error(msg); } passed++; console.log(`ok  ${msg}`); }
+// autoplay: 'gesture' is Chrome's normal rule (sound starts only after a click or key), as players have it.
+async function launch({ autoplay = 'free' } = {}) {
+  return puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new', protocolTimeout: 240000,
+    args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', autoplay === 'gesture' ? '--autoplay-policy=user-gesture-required' : '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
+}
+async function open(browser, { w = 1440, h = 900, query = '?test', settings = { motion: false, music: false, sfx: false, motionSet: true }, store = {}, dpr = 1 } = {}) {
+  const page = await browser.newPage();
+  page.errors = []; page.net = [];
+  page.on('pageerror', (e) => page.errors.push(e.message));
+  page.on('console', (m) => { const t = m.text(); if (m.type() === 'error' && !/WebGL|GPU stall|swiftshader|gl_|GroupMarkerNotSet/i.test(t)) page.errors.push(t); });
+  page.on('request', (r) => { if (!/^(data|file|blob|about):/.test(r.url())) page.net.push(r.url()); });
+  await page.setViewport({ width: w, height: h, deviceScaleFactor: dpr });
+  // Route every sound to the speakers through an analyser, so a test can measure what a player would hear.
+  await page.evaluateOnNewDocument(() => {
+    const conn = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (dest, ...a) {
+      if (dest instanceof AudioDestinationNode) { const c = dest.context; if (!c.__an) { c.__an = c.createAnalyser(); c.__an.fftSize = 2048; conn.call(c.__an, dest); window.__an = c.__an; } return conn.call(this, c.__an, ...a); }
+      return conn.call(this, dest, ...a);
+    };
+  });
+  const seed = await page.evaluateOnNewDocument((s, st) => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('userland-settings', JSON.stringify(s)); for (const [k, v] of Object.entries(st)) localStorage.setItem(k, v); sessionStorage.setItem('seeded', '1'); } }, settings, store);
+  await page.goto('file://' + FILE + query);
+  await page.removeScriptToEvaluateOnNewDocument(seed.identifier); // seed once: a reload keeps what the game saved
+  await page.waitForFunction(() => window.userland && window.userland.ready, { timeout: 120000, polling: 200 });
+  return page;
+}
+// The loudest sample a player would hear over the next ms milliseconds (0 = silence).
+const level = (page, ms = 800) => page.evaluate(async (ms) => { if (!window.__an) return 0; let peak = 0; const d = new Float32Array(2048); for (let t = 0; t < ms; t += 50) { window.__an.getFloatTimeDomainData(d); for (const v of d) peak = Math.max(peak, Math.abs(v)); await new Promise((r) => setTimeout(r, 50)); } return peak; }, ms);
+// Every visible button with its center in CSS pixels; click(page, text) clicks one with the mouse, as a player would.
+async function buttons(page) {
+  for (let tries = 0; ; tries++) { // a card made this frame may not be laid out yet: its positions read as NaN
+    const s = await cmd(page, { cmd: 'buttons' });
+    const all = s.testResult.split('|').filter(Boolean).map((r) => { const [t, x, y] = r.split('\t'); return { t, x: +x, y: +y }; });
+    if (all.every((b) => Number.isFinite(b.x) && Number.isFinite(b.y)) || tries >= 10) return all.filter((b) => Number.isFinite(b.x) && Number.isFinite(b.y));
+    await new Promise((r) => setTimeout(r, 150));
+  }
+}
+// to: wait (up to 4 s) until the screen is this one, for clicks that change screens on a slow, busy machine.
+async function click(page, text, { nth = 0, wait = 350, to = null } = {}) {
+  const find = async () => (await buttons(page)).filter((b) => (text instanceof RegExp ? text.test(b.t) : b.t === text));
+  let all = await find(); for (let t = 0; !all[nth] && t < 15; t++) { await new Promise((r) => setTimeout(r, 200)); all = await find(); } // a slow frame may not have laid it out yet
+  if (!all[nth]) throw new Error(`no button "${text}" on ${(await state(page)).screen}; buttons: ${(await buttons(page)).map((b) => b.t).join(' / ')}`);
+  await page.mouse.click(all[nth].x, all[nth].y); await new Promise((r) => setTimeout(r, wait));
+  let s = await cmd(page, { cmd: 'noop' }); // a test command publishes fresh state
+  for (let t = 0; to && !(Array.isArray(to) ? to.includes(s.screen) : s.screen === to) && t < 20; t++) { await new Promise((r) => setTimeout(r, 200)); s = await cmd(page, { cmd: 'noop' }); }
+  return s;
+}
+const state = (page) => page.evaluate(() => window.userland);
+async function cmd(page, obj) {
+  await page.evaluate((o) => window.userlandInstance.SendMessage('Game', 'TestCmd', JSON.stringify(o)), obj);
+  await new Promise((r) => setTimeout(r, 60));
+  return state(page);
+}
+async function until(page, fn, what, ms = 30000) {
+  const t0 = Date.now();
+  for (;;) { const s = await state(page); if (fn(s)) return s; if (Date.now() - t0 > ms) throw new Error(`timed out waiting for ${what}; state: ${JSON.stringify({ screen: s.screen, x: s.x, y: s.y, zone: s.zone, dialog: s.dialogTitle, console: (s.console || []).slice(-3) })}`); await new Promise((r) => setTimeout(r, 120)); }
+}
+// Walks to a tile. A walk can end early, as in play: a dialog opens, or a runaway knocks the hero out and they
+// start again at the area's entrance. Then close any dialog and walk again (up to three tries).
+async function walk(page, x, y, what) {
+  let st;
+  for (let tries = 0; tries < 3; tries++) {
+    const s = await cmd(page, { cmd: 'walkto', x, y });
+    if (s.testResult !== 'ok') throw new Error(`no path to ${x},${y} (${what}); at ${s.x},${s.y}`);
+    st = await until(page, (q) => !q.walking, `walk to ${what}`, 45000);
+    await new Promise((r) => setTimeout(r, 250)); st = await state(page); // a knock-out dialog can open just after the walk stops
+    if (Math.abs(st.x - x) + Math.abs(st.y - y) <= 1) return st;
+    if (st.screen === 'dialog') await closeDialogs(page);
+  }
+  return st;
+}
+async function type(page, text) { return cmd(page, { cmd: 'type', text }); }
+async function closeDialogs(page) { return cmd(page, { cmd: 'closeall' }); }
+function clean(page, what) { ok(page.errors.length === 0, `${what}: no page errors ${page.errors.slice(0, 3).join(' | ')}`); ok(page.net.length === 0, `${what}: no network requests ${page.net.join(' ')}`); }
+async function shot(page, file) {
+  const { execFileSync } = require('child_process');
+  const raw = file.replace(/\.jpg$/, '.png'); await page.screenshot({ path: raw });
+  execFileSync('magick', [raw, '-resize', '1000x1000>', '-quality', '82', file]); require('fs').unlinkSync(raw);
+}
+function done() { console.log(`${passed} passed`); }
+module.exports = { ok, launch, open, state, cmd, until, walk, type, closeDialogs, clean, shot, done, level, buttons, click, FILE };

@@ -1,0 +1,193 @@
+/* Userland's interface. Dark by default; .light on the root is the daytime theme.
+   Sizes are in panel pixels, which the game scales to CSS pixels on the web (base text 16 px). */
+:root {
+    --bg: rgb(11, 18, 32);
+    --panel: rgba(12, 19, 34, 0.94);
+    --panel-solid: rgb(16, 25, 44);
+    --ink: rgb(232, 238, 246);
+    --muted: rgb(172, 186, 204);
+    --accent: rgb(96, 214, 206);
+    --gold: rgb(240, 199, 94);
+    --red: rgb(238, 0, 0);
+    --line: rgb(48, 64, 94);
+    --btn: rgb(29, 42, 68);
+    --btn-hi: rgb(41, 59, 96);
+    --btn-ink: rgb(232, 238, 246);
+    --ok: rgb(80, 220, 150);
+    --bad: rgb(255, 128, 128);
+    --pad: rgba(20, 30, 52, 0.72);
+    font-size: 16px;
+    color: var(--ink);
+}
+.light {
+    --bg: rgb(243, 239, 230);
+    --panel: rgba(255, 252, 246, 0.96);
+    --panel-solid: rgb(255, 252, 246);
+    --ink: rgb(26, 32, 46);
+    --muted: rgb(70, 80, 98);
+    --accent: rgb(10, 105, 100);
+    --gold: rgb(130, 88, 0);
+    --red: rgb(200, 0, 0);
+    --line: rgb(196, 186, 165);
+    --btn: rgb(236, 228, 211);
+    --btn-hi: rgb(222, 211, 188);
+    --btn-ink: rgb(26, 32, 46);
+    --ok: rgb(10, 120, 70);
+    --bad: rgb(180, 20, 20);
+    --pad: rgba(255, 252, 246, 0.78);
+}
+
+.fill { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.root { color: var(--ink); -unity-font-definition: resource("Fonts/RedHatText-Medium"); }
+.mono { -unity-font-definition: resource("Fonts/RedHatMono-Medium"); }
+.bold { -unity-font-definition: resource("Fonts/RedHatText-Bold"); }
+.display { -unity-font-definition: resource("Fonts/RedHatDisplay-Bold"); }
+.muted { color: var(--muted); }
+.accent { color: var(--accent); }
+.hidden { display: none; }
+
+Label { white-space: normal; margin: 0; padding: 0; }
+
+/* ---------- buttons ---------- */
+Button, .btn {
+    background-color: var(--btn); color: var(--btn-ink); border-width: 1px; border-color: var(--line);
+    border-radius: 10px; padding: 8px 14px; margin: 4px; min-height: 44px; min-width: 44px; font-size: 16px;
+    -unity-font-definition: resource("Fonts/RedHatText-Bold"); -unity-text-align: middle-center; white-space: normal;
+}
+Button:hover { background-color: var(--btn-hi); }
+Button:focus { border-color: var(--accent); border-width: 2px; }
+Button:active { background-color: var(--accent); color: var(--bg); }
+.btn-primary { background-color: var(--accent); color: var(--bg); border-color: var(--accent); }
+.btn-primary:hover { background-color: var(--accent); }
+.btn-small { min-height: 44px; padding: 4px 10px; font-size: 15px; }
+
+/* ---------- top bar ---------- */
+.topbar { position: absolute; left: 0; right: 0; top: 0; flex-direction: row; align-items: flex-start; justify-content: space-between; padding: 8px 10px; }
+.chips { flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 1; }
+.chip { background-color: var(--panel); border-radius: 10px; border-width: 1px; border-color: var(--line); padding: 6px 10px; margin: 0 6px 6px 0; flex-direction: row; align-items: center; min-height: 36px; }
+.chip Label { font-size: 15px; }
+.pip { width: 14px; height: 18px; margin-right: 3px; border-radius: 3px; background-color: var(--ok); }
+.pip.empty { background-color: rgba(127, 140, 160, 0.35); }
+.topbtns { flex-direction: row; flex-shrink: 0; }
+
+/* ---------- goal box and marker arrow ---------- */
+.leftcol { flex-direction: column; flex-shrink: 1; align-items: flex-start; }
+.goal { background-color: var(--panel); border-radius: 12px; border-width: 2px; border-color: var(--gold); padding: 6px 10px; max-width: 560px; margin-right: 6px; }
+.goal.goalnew { background-color: var(--panel-solid); border-width: 3px; }
+.goalnew .goaltag { background-color: var(--accent); }
+.goalhead { flex-direction: row; align-items: center; flex-wrap: wrap; }
+.goaltag { font-size: 13px; color: var(--bg); background-color: var(--gold); border-radius: 6px; padding: 1px 6px; margin-right: 8px; -unity-font-definition: resource("Fonts/RedHatText-Bold"); }
+.goaltitle { font-size: 17px; -unity-font-definition: resource("Fonts/RedHatText-Bold"); flex-shrink: 1; }
+.goalhowrow { flex-direction: column; align-items: flex-start; margin-top: 2px; }
+.goalhow { font-size: 15px; color: var(--muted); }
+.goaldo { margin: 4px 0 0 0; }
+.edgearrow { position: absolute; width: 44px; height: 44px; -unity-background-image-tint-color: var(--gold); }
+.phone .goal { max-width: none; }
+.phone .goaltitle { font-size: 16px; }
+.phone .goalhow { font-size: 14px; }
+.short .goalhow { font-size: 13px; }
+.short .goaltitle { font-size: 15px; }
+.short .goal { padding: 4px 8px; max-width: 620px; }
+.short .goalhowrow { flex-direction: row; align-items: center; }
+.short .goalhow { flex-shrink: 1; flex-grow: 1; }
+.short .goaldo { margin: 0 0 0 8px; flex-shrink: 0; }
+
+/* ---------- toast ---------- */
+.toast { position: absolute; top: 36%; left: 0; right: 0; align-items: center; }
+.toast Label { background-color: var(--panel); border-radius: 12px; border-width: 1px; border-color: var(--line); padding: 8px 16px; font-size: 18px; max-width: 90%; -unity-text-align: middle-center; }
+
+/* ---------- world labels ---------- */
+.wlabel { position: absolute; font-size: 13px; padding: 1px 6px; border-radius: 6px; background-color: rgba(8, 12, 22, 0.78); color: rgb(235, 242, 250); -unity-font-definition: resource("Fonts/RedHatMono-Bold"); white-space: nowrap; }
+.wlabel.pid { color: rgb(255, 200, 200); }
+.wlabel.lit { color: rgb(255, 225, 140); }
+.light .wlabel { background-color: rgba(255, 255, 255, 0.9); color: rgb(20, 26, 38); }
+.light .wlabel.pid { color: rgb(160, 0, 0); }
+.light .wlabel.lit { color: rgb(110, 70, 0); }
+
+/* ---------- console + prompt ---------- */
+.console { position: absolute; left: 10px; bottom: 10px; width: 46%; min-width: 340px; max-width: 640px; background-color: var(--panel); border-radius: 12px; border-width: 1px; border-color: var(--line); padding: 8px 10px; }
+.console .line { font-size: 15px; -unity-font-definition: resource("Fonts/RedHatMono-Medium"); color: var(--muted); }
+.console .line.cmd { color: var(--accent); }
+.console .line.err { color: var(--bad); }
+.console .line.ok { color: var(--ok); }
+.promptrow { flex-direction: row; align-items: center; margin-top: 4px; }
+.promptrow .ps { font-size: 16px; color: var(--accent); -unity-font-definition: resource("Fonts/RedHatMono-Bold"); margin-right: 6px; }
+.promptrow TextField { flex-grow: 1; flex-shrink: 1; margin: 0; }
+.promptrow TextField #unity-text-input { background-color: rgba(0, 0, 0, 0.25); color: var(--ink); border-color: var(--line); border-radius: 6px; font-size: 16px; min-height: 36px; padding-left: 6px; -unity-font-definition: resource("Fonts/RedHatMono-Medium"); }
+.light .promptrow TextField #unity-text-input { background-color: rgba(255, 255, 255, 0.85); }
+.prompthint { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+/* ---------- dialog ---------- */
+.dialogwrap { position: absolute; left: 0; right: 0; bottom: 0; top: 0; align-items: center; justify-content: flex-end; padding: 10px; }
+.dialog { width: 100%; max-width: 720px; background-color: var(--panel-solid); border-radius: 14px; border-width: 2px; border-color: var(--accent); padding: 14px 16px 10px 16px; margin-bottom: 8px; }
+.dialog .title { font-size: 15px; color: var(--accent); -unity-font-definition: resource("Fonts/RedHatMono-Bold"); margin-bottom: 6px; }
+.dialog .body { font-size: 17px; }
+.dialog .body.mono { font-size: 15px; }
+.dialog .row { flex-direction: row; justify-content: flex-end; margin-top: 8px; }
+
+/* ---------- touch pad ---------- */
+.pad { position: absolute; left: 0; right: 0; bottom: 0; flex-direction: row; justify-content: space-between; align-items: flex-end; padding: 10px 12px 14px 12px; }
+.dpad { width: 156px; height: 156px; }
+.dpad Button { position: absolute; width: 52px; height: 52px; margin: 0; padding: 0; background-color: var(--pad); font-size: 20px; border-radius: 12px; }
+.dpad .up { left: 52px; top: 0; }
+.dpad .down { left: 52px; top: 104px; }
+.dpad .left { left: 0; top: 52px; }
+.dpad .right { left: 104px; top: 52px; }
+.abtns { flex-direction: column; align-items: flex-end; }
+.abtns .row { flex-direction: row; }
+.abtns Button { width: 66px; height: 66px; border-radius: 33px; margin: 4px; padding: 0; background-color: var(--pad); font-size: 15px; }
+.abtns .act { width: 78px; height: 78px; border-radius: 39px; border-color: var(--accent); border-width: 2px; }
+
+/* ---------- command ring ---------- */
+.ringwrap { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background-color: rgba(0, 0, 0, 0.45); align-items: center; justify-content: center; padding: 12px; }
+.ring { background-color: var(--panel-solid); border-radius: 16px; border-width: 2px; border-color: var(--accent); padding: 12px; max-width: 760px; width: 100%; max-height: 92%; }
+.ring .title { font-size: 18px; -unity-font-definition: resource("Fonts/RedHatText-Bold"); margin-bottom: 6px; }
+.ring ScrollView { flex-shrink: 1; }
+.ring .grid { flex-direction: row; flex-wrap: wrap; }
+.ring .grid Button { -unity-font-definition: resource("Fonts/RedHatMono-Bold"); font-size: 15px; -unity-text-align: middle-left; flex-grow: 1; min-width: 200px; }
+
+/* ---------- full screens (title, menus, cards) ---------- */
+.screen { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background-color: rgba(5, 9, 16, 0.72); align-items: center; justify-content: center; padding: 12px; }
+.light .screen { background-color: rgba(240, 234, 222, 0.82); }
+.card { background-color: var(--panel-solid); border-radius: 18px; border-width: 1px; border-color: var(--line); padding: 18px 20px; width: 100%; max-width: 680px; max-height: 100%; }
+.card ScrollView { flex-shrink: 1; }
+.card .foot { flex-shrink: 0; border-top-width: 1px; border-color: var(--line); padding-top: 6px; margin-top: 6px; }
+.card .h1 { font-size: 40px; -unity-font-definition: resource("Fonts/RedHatDisplay-Bold"); color: var(--red); margin-bottom: 2px; }
+.card .h2 { font-size: 24px; -unity-font-definition: resource("Fonts/RedHatDisplay-Bold"); margin-bottom: 8px; }
+.card .h3 { font-size: 18px; -unity-font-definition: resource("Fonts/RedHatText-Bold"); margin-top: 10px; margin-bottom: 4px; }
+.card .p { font-size: 16px; margin-bottom: 8px; }
+.card .small { font-size: 14px; color: var(--muted); }
+.card .btns { flex-direction: row; flex-wrap: wrap; margin-top: 8px; }
+.card .btns Button { flex-grow: 1; min-width: 150px; }
+.card .stack Button { -unity-text-align: middle-left; }
+.card .kv { flex-direction: row; justify-content: space-between; align-items: center; border-bottom-width: 1px; border-color: var(--line); padding: 4px 0; }
+.card .kv Label { flex-shrink: 1; }
+.card .kv Button { min-width: 130px; flex-shrink: 0; }
+.card .book { border-bottom-width: 1px; border-color: var(--line); padding: 8px 0; }
+.card .book .name { font-size: 18px; color: var(--accent); -unity-font-definition: resource("Fonts/RedHatMono-Bold"); }
+.card .book .syn { font-size: 14px; color: var(--muted); -unity-font-definition: resource("Fonts/RedHatMono-Medium"); }
+.card .locked .name { color: var(--muted); }
+.card .fact { flex-direction: row; align-items: flex-start; margin-bottom: 6px; }
+.card .fact Label { flex-shrink: 1; }
+.qrbox { background-color: rgb(255, 255, 255); padding: 8px; border-radius: 8px; align-self: center; margin: 8px; }
+.qrrow { flex-direction: row; align-items: center; flex-wrap: wrap; justify-content: center; }
+.qrrow .qrtext { flex-shrink: 1; flex-grow: 1; min-width: 200px; }
+.board .rowb { flex-direction: row; justify-content: space-between; border-bottom-width: 1px; border-color: var(--line); padding: 3px 0; }
+.board .rowb Label { font-size: 16px; -unity-font-definition: resource("Fonts/RedHatMono-Medium"); }
+.initials { flex-direction: row; justify-content: center; margin: 8px 0; }
+.initials .slot { font-size: 40px; width: 56px; -unity-text-align: middle-center; -unity-font-definition: resource("Fonts/RedHatMono-Bold"); border-bottom-width: 3px; border-color: var(--accent); margin: 0 6px; }
+.pinrow { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: 260px; align-self: center; }
+.pinrow Button { width: 64px; height: 56px; font-size: 22px; }
+
+/* ---------- responsive: phones, portrait, short landscape ---------- */
+.phone .console { left: 6px; right: 6px; width: auto; min-width: 0; max-width: none; bottom: 6px; }
+.phone .console .line { font-size: 14px; }
+.phone .topbar { padding: 6px; }
+.phone .card { padding: 14px 14px; }
+.phone .card .h1 { font-size: 34px; }
+.phone .ring .grid Button { min-width: 140px; }
+.withpad .console { bottom: 188px; }
+.withpad.landscape .console { left: 184px; right: 184px; width: auto; min-width: 0; max-width: none; bottom: 8px; }
+.short .console .line.old { display: none; }
+.short .card .h1 { font-size: 30px; }
+.short .toast { top: 44%; }

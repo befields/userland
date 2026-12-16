@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; connect-src blob: data:; img-src blob: data:; media-src blob: data:; style-src 'unsafe-inline'; font-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="dark light">
+<title>Userland</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1220; color: #e6edf6; touch-action: none; -webkit-user-select: none; user-select: none; }
+  body.light { background: #f3efe6; color: #1d2433; }
+  #c { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; outline: none; }
+  #load { position: fixed; inset: 0; display: grid; place-items: center; font: 600 clamp(16px, 2.2vw, 22px)/1.4 system-ui, sans-serif; text-align: center; padding: 24px; }
+  #load b { display: block; font-size: clamp(32px, 7vw, 64px); letter-spacing: .02em; margin-bottom: .2em; }
+  #load .bar { width: min(420px, 80vw); height: 10px; border-radius: 6px; background: rgba(127,140,160,.3); margin: 18px auto 10px; overflow: hidden; }
+  #load .bar i { display: block; height: 100%; width: 0; background: #ee0000; transition: width .2s; }
+  #load small { opacity: .8; font-weight: 500; }
+  #load.gone { display: none; }
+  #err { color: #ff8a8a; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="-1" aria-label="Userland game"></canvas>
+<div id="load" role="status"><div><b>Userland</b><span id="msg">Starting the system…</span><div class="bar"><i id="bar"></i></div><small>v/*@VERSION@*/ · works offline</small><div id="err"></div></div></div>
+<script>/*@LOADER@*/</script>
+<script>
+(function () {
+  try { if (JSON.parse(localStorage.getItem('userland-settings') || '{}').theme === 'light') document.body.classList.add('light'); } catch (e) {}
+  const parts = { framework: "@FRAMEWORK@", wasm: "@WASM@", data: "@DATA@" };
+  const types = { framework: 'text/javascript', wasm: 'application/wasm', data: 'application/octet-stream' };
+  async function unzip(name) {
+    const bin = Uint8Array.from(atob(parts[name]), (c) => c.charCodeAt(0));
+    parts[name] = null;
+    const stream = new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const buf = await new Response(stream).arrayBuffer();
+    return URL.createObjectURL(new Blob([buf], { type: types[name] }));
+  }
+  const bar = document.getElementById('bar'), msg = document.getElementById('msg');
+  (async () => {
+    try {
+      msg.textContent = 'Unpacking…';
+      const [frameworkUrl, codeUrl, dataUrl] = await Promise.all([unzip('framework'), unzip('wasm'), unzip('data')]);
+      msg.textContent = 'Booting…';
+      const canvas = document.getElementById('c');
+      const inst = await createUnityInstance(canvas, {
+        frameworkUrl, codeUrl, dataUrl, streamingAssetsUrl: 'StreamingAssets',
+        companyName: 'Benny Fields', productName: 'Userland', productVersion: '/*@VERSION@*/',
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        matchWebGLToCanvasSize: true,
+      }, (p) => { bar.style.width = Math.round(p * 100) + '%'; });
+      window.userlandInstance = inst;
+      document.getElementById('load').classList.add('gone');
+      canvas.focus();
+    } catch (e) { document.getElementById('err').textContent = 'Could not start: ' + (e && e.message || e); window.userlandError = String(e); }
+  })();
+})();
+</script>
+</body>
+</html>

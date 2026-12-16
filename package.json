@@ -1,0 +1,13 @@
+{
+  "name": "userland",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Userland: an exploration adventure inside a Linux system, where real commands are your items. Built with Unity, packed into one offline HTML file.",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "pack": "node tools/pack-web.mjs",
+    "test": "node tests/run-all.cjs"
+  },
+  "devDependencies": { "puppeteer-core": "26.0.0" },
+  "engines": { "node": ">=22" }
+}
