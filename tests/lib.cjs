@@ -46,8 +46,10 @@ async function open(browser, { w = 1440, h = 900, query = '?test', settings = { 
   const seed = await page.evaluateOnNewDocument((s, st) => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('userland-settings', JSON.stringify(s)); for (const [k, v] of Object.entries(st)) localStorage.setItem(k, v); sessionStorage.setItem('seeded', '1'); } }, settings, store);
   await page.goto('file://' + FILE + query);
   await page.removeScriptToEvaluateOnNewDocument(seed.identifier); // seed once: a reload keeps what the game saved
-  await page.waitForFunction(() => window.userland && window.userland.ready, { timeout: 120000, polling: 200 });
-  if (process.env.USERLAND_VERBOSE) console.log(`(frame rate here: ${await page.evaluate(() => new Promise((r) => { let n = 0; const t0 = performance.now(); const f = () => (++n, performance.now() - t0 < 1000 ? requestAnimationFrame(f) : r(n)); requestAnimationFrame(f); }))} fps)`);
+  const renderer = () => page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'); const d = g && g.getExtension('WEBGL_debug_renderer_info'); return g ? (d ? g.getParameter(d.UNMASKED_RENDERER_WEBGL) : 'WebGL 2') : 'no WebGL 2'; }).catch((e) => e.message);
+  try { await page.waitForFunction(() => window.userland && window.userland.ready, { timeout: 120000, polling: 200 }); }
+  catch (e) { throw new Error(`the game didn't start (${e.message}); WebGL: ${await renderer()}; page errors: ${page.errors.slice(0, 5).join(' | ') || 'none'}; screen: ${await page.evaluate(() => document.body.innerText.slice(0, 200)).catch(() => '?')}`); }
+  if (process.env.USERLAND_VERBOSE) console.log(`(WebGL: ${await renderer()}; frame rate here: ${await page.evaluate(() => new Promise((r) => { let n = 0; const t0 = performance.now(); const f = () => (++n, performance.now() - t0 < 1000 ? requestAnimationFrame(f) : r(n)); requestAnimationFrame(f); }))} fps)`);
   return page;
 }
 // The loudest sample a player would hear over the next ms milliseconds (0 = silence).

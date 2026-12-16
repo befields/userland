@@ -90,7 +90,8 @@ jobs:
       - name: Install Mesa's software Vulkan driver (lavapipe)
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q mesa-vulkan-drivers libvulkan1
+          sudo apt-get install -y -q mesa-vulkan-drivers libvulkan1 vulkan-tools
+          VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json vulkaninfo --summary | grep -E "apiVersion|deviceName|driverName" || true
       - name: Show the Chrome version
         run: /usr/bin/google-chrome --version
       - name: Run the ${{ matrix.group }} group in headless Chrome
