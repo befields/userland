@@ -10,6 +10,10 @@
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
 [![One HTML file](https://img.shields.io/badge/one-HTML_file-555)](userland.html)
 [![Works offline](https://img.shields.io/badge/works-offline-2e7d32)](docs/security.md)
+[![CI](https://github.com/befields/userland/actions/workflows/ci.yml/badge.svg)](https://github.com/befields/userland/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/befields/userland/actions/workflows/codeql.yml/badge.svg)](https://github.com/befields/userland/actions/workflows/codeql.yml)
+[![Security](https://github.com/befields/userland/actions/workflows/security.yml/badge.svg)](https://github.com/befields/userland/actions/workflows/security.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/befields/userland/badge)](https://scorecard.dev/viewer/?uri=github.com/befields/userland)
 
 ### [▶ Play now](https://befields.github.io/arcade-remix/#play=userland)
 
@@ -102,7 +106,7 @@ node tools/build.mjs --linux    # also the native Linux build in build/linux/
 ## Test
 
 ```bash
-node tests/run-all.cjs           # every group (10), two at a time
+node tests/run-all.cjs           # every group (10), one at a time
 node tests/run-all.cjs world ui  # some groups
 ```
 
@@ -118,7 +122,13 @@ node tests/run-all.cjs world ui  # some groups
 | `offline` | The CSP, no network, file size, and the QR codes against the reference encoder |
 | `sizes-dark`, `sizes-light` | 8 screen sizes from 390×844 to 2560×1440, every screen (the Bazaar's lair and done card too), with and without the pad: nothing off the edge, clipped, too small or missing a glyph |
 
-Screenshots go to `~/.cache/userland-build/shots`.
+Screenshots go to `~/.cache/userland-build/shots` (set `USERLAND_SHOTS` for another folder).
+
+### In CI
+
+CI runs everything on every pull request and every push to main, on GitHub-hosted runners: every test group above in headless Chrome with software WebGL (one job per group), and the security scans (CodeQL for the JavaScript, the C# and the workflows, dependency review, `npm audit`, a gitleaks secret scan and an OWASP ZAP baseline scan of the game).
+
+**What CI doesn't rebuild:** the Unity player. Building it needs the Unity editor and a Unity licence, which GitHub-hosted runners don't have, so CI never compiles `game/`. The tests run against the committed `userland.html`, the same file players get. What the repository's own tools make is rebuilt and checked: CI redraws the maps with `tools/maps/make-maps.py`, takes the Unity build back out of `userland.html` with `tools/unpack-web.mjs`, packs it again with `tools/pack-web.mjs`, and fails if the maps or `userland.html` differ from what's committed. So after changing anything in `game/`, run `node tools/build.mjs` and commit the new `userland.html` with the change.
 
 ## How it's made
 
@@ -130,7 +140,8 @@ game/                  the Unity 6 project
   Assets/Scripts/      Game, GameShell, GameHud, GameGuide, World3D, Synth, Content, ...
   Assets/Shaders/      the world shader and the glow pass
   Assets/Resources/    maps, materials, UI styles, Red Hat fonts
-tools/                 build.mjs, pack-web.mjs, install-linux.sh, maps/make-maps.py
+tools/                 build.mjs, pack-web.mjs, unpack-web.mjs, install-linux.sh, maps/make-maps.py
+.github/, .zap/        CI and security workflows, Dependabot settings, OWASP ZAP rules
 web/shell.html         the page the WebGL build is packed into
 tests/                 the headless test groups (run-all.cjs)
 docs/                  facts, the Package Bazaar, the security review, screenshots

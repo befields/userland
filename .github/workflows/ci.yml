@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# What CI does NOT rebuild: the Unity player. tools/build.mjs runs the Unity 6 editor to make the
+# WebGL build (the runtime, the game compiled to WebAssembly and its data), and the editor needs a
+# Unity licence, which GitHub-hosted runners don't have. So CI never compiles game/ itself. Instead it
+#   - regenerates everything the repository's own tools make (the maps from tools/maps/make-maps.py,
+#     and userland.html from web/shell.html with tools/pack-web.mjs) and checks the committed files match;
+#   - runs every browser test group against the committed userland.html, the build players get.
+# A change to game/ must be built locally with npm run build and the new userland.html committed with it.
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Draw the maps
+        run: python3 -I tools/maps/make-maps.py
+      - name: Check the committed maps match
+        run: |
+          git diff --exit-code -- game/Assets/Resources/Maps/ || { echo "::error::The maps in game/Assets/Resources/Maps are out of date. Run python3 tools/maps/make-maps.py, rebuild and commit the result."; exit 1; }
+      # No Unity on the runner: take the committed Unity web build back out of userland.html
+      # (tools/unpack-web.mjs, which also checks the page follows web/shell.html) and pack it again.
+      - name: Unpack the committed Unity web build
+        run: node tools/unpack-web.mjs
+      - name: Pack userland.html
+        run: npm run pack
+      - name: Check the committed userland.html matches
+        run: |
+          git diff --exit-code --stat -- userland.html || { echo "::error::userland.html is out of date. Run npm run pack (or npm run build after changing game/) and commit the result."; exit 1; }
+
+  browser:
+    name: Browser tests (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every group tests/run-all.cjs knows, one job each, all against the committed userland.html.
+        group: [world, controls, gamepad, guide, bazaar, booth, ui, offline, sizes-dark, sizes-light]
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install test tools
+        run: npm ci
+      # tests/lib.cjs already starts Chrome with software WebGL (SwiftShader), so no GPU is needed.
+      - name: Run the ${{ matrix.group }} group in headless Chrome
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          USERLAND_VERBOSE: "1"
+          USERLAND_SHOTS: ${{ github.workspace }}/shots
+          GROUP: ${{ matrix.group }}
+        run: node tests/run-all.cjs "$GROUP"
+      - name: Keep the screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shots-${{ matrix.group }}
+          path: shots/
+          retention-days: 7
+          if-no-files-found: ignore
