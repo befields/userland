@@ -191,3 +191,10 @@ Button:active { background-color: var(--accent); color: var(--bg); }
 .short .console .line.old { display: none; }
 .short .card .h1 { font-size: 30px; }
 .short .toast { top: 44%; }
+
+/* ---------- learning: title lines, checks, cheat sheets ---------- */
+.learn { color: var(--accent); }
+.block { background-color: rgba(0, 0, 0, 0.22); border-radius: 8px; padding: 8px 10px; margin: 4px 0; font-size: 14px; }
+.light .block { background-color: rgba(0, 0, 0, 0.06); }
+.good { color: var(--ok); }
+.bad { color: var(--bad); }

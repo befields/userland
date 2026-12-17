@@ -84,20 +84,29 @@ async function until(page, fn, what, ms = 30000) {
   for (;;) { const s = await state(page); if (fn(s)) return s; if (Date.now() - t0 > ms) throw new Error(`timed out waiting for ${what}; state: ${JSON.stringify({ screen: s.screen, x: s.x, y: s.y, zone: s.zone, dialog: s.dialogTitle, console: (s.console || []).slice(-3) })}`); await new Promise((r) => setTimeout(r, 120)); }
 }
 // Walks to a tile. A walk can end early, as in play: a dialog opens, or a runaway knocks the hero out and they
-// start again at the area's entrance. Then close any dialog and walk again (up to three tries).
+// start again at the area's entrance, or a question about an earlier mistake comes back. Then close it and walk
+// again (up to three tries).
 async function walk(page, x, y, what) {
   let st;
   for (let tries = 0; tries < 3; tries++) {
     const s = await cmd(page, { cmd: 'walkto', x, y });
     if (s.testResult !== 'ok') throw new Error(`no path to ${x},${y} (${what}); at ${s.x},${s.y}`);
-    st = await until(page, (q) => !q.walking, `walk to ${what}`, 45000);
+    st = await until(page, (q) => !q.walking || q.screen === 'dialog' || q.screen === 'check', `walk to ${what}`, 45000); // a card stops the walk
     await new Promise((r) => setTimeout(r, 250)); st = await state(page); // a knock-out dialog can open just after the walk stops
     if (Math.abs(st.x - x) + Math.abs(st.y - y) <= 1) return st;
-    if (st.screen === 'dialog') await closeDialogs(page);
+    if (st.screen === 'dialog' || st.screen === 'check') await closeDialogs(page); // a why card, or a question coming back
   }
   return st;
 }
-async function type(page, text) { return cmd(page, { cmd: 'type', text }); }
+// A question about an earlier mistake can open after any goal; the comeback itself is tested in the guide group,
+// so elsewhere answer it (rightly) before typing, as a player would.
+async function type(page, text) {
+  for (let tries = 0; ; tries++) {
+    if ((await state(page)).screen === 'check') await closeDialogs(page);
+    const s = await cmd(page, { cmd: 'type', text });
+    if (s.screen !== 'check' || s.console.includes('$ ' + text) || tries >= 2) return s; // the question opened just before the command
+  }
+}
 async function closeDialogs(page) { return cmd(page, { cmd: 'closeall' }); }
 function clean(page, what) { ok(page.errors.length === 0, `${what}: no page errors ${page.errors.slice(0, 3).join(' | ')}`); ok(page.net.length === 0, `${what}: no network requests ${page.net.join(' ')}`); }
 // Screenshots are scaled with ImageMagick 7's magick; MAGICK=convert uses ImageMagick 6 (Ubuntu's) instead.
@@ -106,5 +115,8 @@ async function shot(page, file) {
   const raw = file.replace(/\.jpg$/, '.png'); await page.screenshot({ path: raw });
   execFileSync(process.env.MAGICK || 'magick', [raw, '-resize', '1000x1000>', '-quality', '82', file]); require('fs').unlinkSync(raw);
 }
+// A mob as the game publishes it: kind:pid:x,y:seen|hidden:ppid:parent
+function mob(str) { const [kind, pid, xy, vis, ppid, parent] = str.split(':'); const [x, y] = xy.split(',').map(Number); return { kind, pid, x, y, seen: vis === 'seen', ppid, parent: parent === 'parent' }; }
+const mobs = (s, kind) => s.mobs.map(mob).filter((m) => !kind || m.kind === kind);
 function done() { console.log(`${passed} passed`); }
-module.exports = { ok, launch, open, state, cmd, until, walk, type, closeDialogs, clean, shot, done, level, buttons, click, FILE };
+module.exports = { mob, mobs, ok, launch, open, state, cmd, until, walk, type, closeDialogs, clean, shot, done, level, buttons, click, FILE };

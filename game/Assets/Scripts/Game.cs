@@ -15,8 +15,8 @@ public sealed class Thing
 
 public sealed class Mob
 {
-    public string kind, pid, id, label; public Vector2 pos, dir; public int hp = 1, gen; public float speed, t, think, hurt, noTermUntil;
-    public bool hidden, armored; public GameObject go; public Transform vis; public string vk; public float yaw = 180;
+    public string kind, pid, id, label, ppid = "1", pgid; public Vector2 pos, dir; public int hp = 1, gen; public float speed, t, think, hurt, noTermUntil, forkT;
+    public bool hidden, armored, parent; public GameObject go; public Transform vis; public string vk; public float yaw = 180;
 }
 
 public sealed class Shot { public Vector2 pos, vel; public bool mine, kill9; public float life; public GameObject go; }
@@ -99,7 +99,8 @@ public sealed partial class Game : MonoBehaviour
     public void Continue(int slot)
     {
         var d = ReadSlot(slot); if (d == null) { NewGame(slot); return; }
-        S = d; S.slot = slot; ClearWorld(); LoadMap(S.map); hero = new Vector2(S.x, S.y); if (!Walkable(hero)) hero = spawn; PlaceHero(true); StartPlay();
+        S = d; S.slot = slot; if (Flag("boss") && !Flag("inc1")) IncidentSetup1(); if (Flag("hydra-gone") && !Flag("inc2")) IncidentSetup2();
+        ClearWorld(); LoadMap(S.map); hero = new Vector2(S.x, S.y); if (!Walkable(hero)) hero = spawn; PlaceHero(true); StartPlay();
     }
     void StartPlay() { ResetOverlays(); screen = "play"; HideScreens(); synth.Music(MusicHere()); RefreshHud(); }
     string MusicHere() => mapName == "vault" ? (InBossRoom() && !Flag("boss") ? "boss" : "vault") : mapName == "bazaar" && InLair() && !Flag("hydra-gone") ? "boss" : "home";
@@ -171,13 +172,14 @@ public sealed partial class Game : MonoBehaviour
                     case 'w': AddThing(c, "lamp", "power.service", p); break;
                     case 'E': AddThing(c, "exit", "exit", p).solid = false; break;
                     case 'r': AddMob("runaway", name + "-r" + (mobIdx++), new Vector2(x + .5f, -y - .9f)); break;
-                    case 'F': if (!Flag("forkDone")) AddMob("fork", "fork-0", new Vector2(x + .5f, -y - .9f)); break;
-                    case 'I': if (!Flag("impostor-dead")) { var m = AddMob("impostor", "impostor", new Vector2(x + .5f, -y - .9f)); m.pid = "31337"; m.armored = true; } break;
+                    case 'F': if (!Flag("forkDone")) { var m = AddMob("fork", "fork-0", new Vector2(x + .5f, -y - .9f)); m.parent = true; m.pgid = m.pid; m.speed = .6f; m.forkT = 1.5f; } break;
+                    case 'I': if (!Flag("impostor-dead")) { var m = AddMob("impostor", "impostor", new Vector2(x + .5f, -y - .9f)); m.pid = "31337"; m.armored = true; m.hidden = !Flag("ss-impostor"); } break;
                     case 'H': bossPos = new Vector2(x + .5f, -y - 1.2f); break;
                 }
             }
         }
         if (name == "vault") MakeBoss();
+        if (name == "vault" && Flag("inc1") && !Flag("inc1-stray-dead")) { var m = AddMob("stray", "stray", new Vector2(13.5f, -4.9f)); if (m != null) { m.pid = IncPid; m.hidden = !Flag("inc1-seen"); m.speed = .9f; } }
         BuildMap(); RefreshThings(); BuildMotes();
     }
 
@@ -192,7 +194,7 @@ public sealed partial class Game : MonoBehaviour
     {
         if (S.dead.Contains(id)) return null;
         var m = new Mob { kind = kind, id = id, pos = pos, speed = kind == "fork" ? 2.0f : kind == "impostor" ? 1.2f : kind == "orphan" ? 1.3f : 1.7f };
-        m.pid = NewPid(); m.dir = RandomDir(); m.hidden = kind == "impostor" && !Flag("journal-hungd");
+        m.pid = NewPid(); m.dir = RandomDir();
         m.go = new GameObject("mob:" + id); mobs.Add(m); return m;
     }
 
@@ -247,7 +249,7 @@ public sealed partial class Game : MonoBehaviour
                 case "hatch": key += Flag("vaultKnown"); break;
                 case "plate": key += Flag("unit:lift.socket"); break;
                 case "lamp": key += Flag("unit:power"); break;
-                case "exit": show = Flag("boss"); break;
+                case "exit": show = Flag("inc1-fixed"); break;
             }
             if (t.vk != key || !t.vis) { BuildThing(t); t.vk = key; }
             t.hidden = !show; t.go.SetActive(show);
@@ -280,6 +282,8 @@ public sealed partial class Game : MonoBehaviour
         if (a.map != mapName) { LoadMap(a.map); }
         hero = new Vector2(a.x + .5f, -a.y - .9f); PlaceHero(true); synth.Play("door");
         synth.Music(MusicHere()); SaveGame();
+        if (a.map == "vault" && !Flag("intro:vault")) { SetFlag("intro:vault"); RegionCard(1); }
+        if (a.map == "bazaar" && !Flag("intro:bazaar")) { SetFlag("intro:bazaar"); RegionCard(2); }
     }
 
     // ---------- the loop ----------
@@ -426,7 +430,8 @@ public sealed partial class Game : MonoBehaviour
         if (screen != "play") return;
         var t = Facing();
         if (t != null) { Interact(t); return; }
-        if (Has("kill")) Fire(); else Say("Nothing here. Walk up to something and press E.", "");
+        if (Has("kill") && mobs.Any(m => !m.hidden && Vector2.Distance(m.pos, hero) < 6)) { FillPrompt("kill "); return; }
+        Say("Nothing here. Walk up to something and press E.", "");
     }
 
     void Interact(Thing t)
@@ -465,7 +470,7 @@ public sealed partial class Game : MonoBehaviour
             case "item": Learn(t.name); synth.Play("pickup"); RefreshThings(); Lesson(t.name); SaveGame(); break;
             case "mem": SetFlag("got:" + t.name); S.maxMem++; S.mem = S.maxMem; synth.Play("pickup"); RefreshThings(); Dialog("Memory", Content.Clean(Content.Pickups["mem"])); SaveGame(); break;
             case "scroll": SetFlag("got:lamp.conf"); synth.Play("pickup"); RefreshThings(); Dialog("lamp.conf", Content.Clean(Content.Pickups["lamp.conf"])); SaveGame(); break;
-            case "exit": if (Flag("boss")) { Travel("/etc"); Say("Back in /etc.", "ok"); } break;
+            case "exit": if (Flag("inc1-fixed")) { Travel("/etc"); Say("Back in /etc.", "ok"); } break;
         }
     }
 
@@ -483,54 +488,37 @@ public sealed partial class Game : MonoBehaviour
         else DialogLines("cron", Content.CronAgain);
     }
 
-    // ---------- combat ----------
-    int shotsFired;
-    public void Fire(bool kill9 = false)
+    // ---------- processes and signals ----------
+    public void Signal(Mob m, string sig, bool group = false)
     {
-        if (!Has("kill") || fireCool > 0 || screen != "play") return;
-        fireCool = .32f; shotsFired++; var s = new Shot { pos = hero + new Vector2(0, .45f) + FacingVec() * .4f, vel = FacingVec() * 11f, mine = true, kill9 = kill9, life = .6f };
-        s.go = new GameObject("bolt"); ShotVis(s); s.go.transform.position = W3(s.pos, .5f); s.go.transform.rotation = Quaternion.LookRotation(W3(s.vel)); shots.Add(s); synth.Play("zap");
-    }
-
-    void TickShots(float dt)
-    {
-        for (int i = shots.Count - 1; i >= 0; i--)
+        if (m.armored && sig == "TERM")
         {
-            var s = shots[i]; s.pos += s.vel * dt; s.life -= dt; bool gone = s.life <= 0;
-            var t = TileOf(s.pos); if (SolidCell(t.x, t.y)) gone = true;
-            if (!gone && s.mine)
-            {
-                foreach (var m in mobs.ToArray()) if (!m.hidden && Vector2.Distance(m.pos + new Vector2(0, .45f), s.pos) < .55f) { Signal(m, s.kill9 ? "KILL" : "TERM"); gone = true; break; }
-                if (!gone && bossGo && !Flag("boss") && Vector2.Distance(bossPos + new Vector2(0, 1.4f), s.pos) < 1.4f) { HitBoss(); gone = true; }
-            }
-            else if (!gone && !s.mine && Vector2.Distance(hero + new Vector2(0, .4f), s.pos) < .45f) { Hurt(s.pos); gone = true; }
-            if (gone) { Destroy(s.go); shots.RemoveAt(i); continue; }
-            s.go.transform.position = W3(s.pos, s.mine ? .5f : .7f);
-            if (!s.mine && Motion > 0) s.go.transform.rotation = Quaternion.Euler(0, Time.time * 360f, 0);
+            if (Time.time > m.noTermUntil) { Say("PID " + m.pid + " caught TERM and kept running.", "err"); m.noTermUntil = Time.time + 2; }
+            synth.Play("error"); m.hurt = .2f; SetFlag("term-caught"); Miss("term-caught"); return;
         }
-    }
-
-    public void Signal(Mob m, string sig)
-    {
-        if (m.armored && sig == "TERM") { if (Time.time > m.noTermUntil) { Say("PID " + m.pid + " caught TERM and kept running. Nothing can catch KILL.", "err"); m.noTermUntil = Time.time + 2; } synth.Play("error"); m.hurt = .2f; return; }
         synth.Play("hit");
-        if (m.kind == "fork" && m.gen < 2)
-        {
-            synth.Play("split");
-            for (int k = 0; k < 2; k++) { var c = AddMob("fork", "fork-" + (m.gen + 1) + "-" + rng.Next(99999), m.pos + new Vector2(k == 0 ? -.4f : .4f, 0)); c.gen = m.gen + 1; c.speed = 2.2f + c.gen * .5f; c.hurt = -1; c.t = -0.9f; c.dir = new Vector2(k == 0 ? -1 : 1, (float)rng.NextDouble() - .5f).normalized; }
-            Say("Forkling " + m.pid + " split in two!", "");
-        }
-        else if (m.kind == "orphan")
+        if (m.kind == "orphan")
         {
             synth.Play("split"); int n = mobs.Count(x => x.kind == "orphan");
             if (n < 9) for (int k = 0; k < 2; k++) { var c = AddMob("orphan", "orphan-s" + rng.Next(999999), m.pos + new Vector2(k == 0 ? -.5f : .5f, 0)); c.label = m.label; c.hurt = -1; c.t = -0.9f; }
-            Say(m.label + " isn't a process. kill only scatters it" + (n < 9 ? ": now there are two." : ".") + " Read lair.txt.", "err");
+            Say("bash: kill: (" + m.pid + ") - " + m.label + " isn't a process, it's a package. The sign only scatters it" + (n < 9 ? ": now there are two." : "."), "err");
+            Miss("orphan-kill");
             if (n >= 9) return; // the lair is full: nothing changes
         }
-        else Say((sig == "KILL" ? "Killed" : "Terminated") + ": PID " + m.pid, "ok");
+        else Say((sig == "KILL" ? "Killed" : "Terminated") + ": PID " + m.pid + (m.kind == "fork" ? (m.parent ? " (the parent)" : " (a copy, parent " + m.ppid + ")") : ""), "ok");
         RemoveMob(m);
         if (m.kind == "impostor") { SetFlag("impostor-dead"); Say("Port 8080 is free.", "ok"); }
-        if (m.kind == "fork" && !mobs.Any(x => x.kind == "fork")) ForkDone();
+        if (m.kind == "stray") { SetFlag("inc1-stray-dead"); Say("Port " + IncPort + " is free.", "ok"); SaveGame(); }
+        if (m.kind == "fork")
+        {
+            if (m.parent)
+            {
+                foreach (var c in mobs.Where(x => x.kind == "fork")) c.ppid = "1";
+                if (!group && mobs.Any(x => x.kind == "fork")) Say("The parent is gone, so no new copies. Its copies keep running: PID 1 adopted them [F35]. Stop each one, or the whole group: kill -- -" + m.pgid, "ok");
+            }
+            else if (!group && mobs.Any(x => x.kind == "fork" && x.parent)) { var par = mobs.First(x => x.kind == "fork" && x.parent); par.forkT = Mathf.Min(par.forkT, 1.2f); Miss("fork-child"); }
+            if (!mobs.Any(x => x.kind == "fork")) ForkDone();
+        }
     }
 
     void RemoveMob(Mob m) { Burst(m.pos, m.kind == "orphan" ? Hex("#9cff9c") : m.kind == "fork" ? Hex("#ff9b42") : C(Art.P.enemy)); if (!m.id.StartsWith("fork") && m.kind != "orphan") S.dead.Add(m.id); mobs.Remove(m); Destroy(m.go); }
@@ -543,17 +531,31 @@ public sealed partial class Game : MonoBehaviour
         SaveGame();
     }
 
+    // A forkling parent forks a copy every few seconds while you're in .trash (at most five at a time).
+    void ForkTick(Mob m, float dt)
+    {
+        if (!m.parent || Pwd != "/home/you/.trash" || screen != "play") return;
+        m.forkT -= dt; if (m.forkT > 0) return;
+        m.forkT = Easy ? 4.5f : 3.2f;
+        if (mobs.Count(x => x.kind == "fork" && !x.parent) >= 5) return;
+        var c = AddMob("fork", "fork-c" + rng.Next(999999), m.pos + new Vector2((float)rng.NextDouble() - .5f, -.3f));
+        c.gen = 1; c.ppid = m.pid; c.pgid = m.pgid; c.speed = 2.0f; c.hurt = -1; c.t = -0.6f; c.dir = RandomDir();
+        synth.Play("split");
+    }
+
     void TickMobs(float dt)
     {
         foreach (var m in mobs.ToArray())
         {
             m.t += dt; m.hurt -= dt;
             if (m.hidden) { m.go.SetActive(false); continue; }
+            if (m.kind == "fork") ForkTick(m, dt);
             m.go.SetActive(true);
             var toHero = hero - m.pos; float dist = toHero.magnitude;
             bool sameZone = ZoneAt(m.pos) == zone;
             m.think -= dt;
             if (m.kind == "runaway" && sameZone && dist < 5.5f) m.dir = toHero.normalized;
+            else if (m.parent && m.think <= 0) { m.think = 1.6f; m.dir = rng.NextDouble() < .5 ? Vector2.zero : RandomDir(); }
             else if (m.think <= 0) { m.think = 1.2f + (float)rng.NextDouble(); if (m.kind != "fork") m.dir = rng.NextDouble() < .3 ? Vector2.zero : RandomDir(); }
             var step = m.dir * m.speed * (Easy ? .6f : 1f) * dt; var p = m.pos;
             var nx = p + new Vector2(step.x, 0); if (MobFree(nx)) p = nx; else if (m.kind == "fork") m.dir.x = -m.dir.x; else m.think = 0;
@@ -583,8 +585,8 @@ public sealed partial class Game : MonoBehaviour
         var back = Arrivals.TryGetValue(Pwd, out var here) ? here : mapName == "vault" ? Arrivals["/etc/systemd/system"] : Arrivals["/home/you"];
         if (mapName == "vault" && InBossRoom()) back = ("vault", 19, 10);
         hero = new Vector2(back.x + .5f, -back.y - .9f); PlaceHero(true);
-        Dialog("Out of memory", "Your memory ran out, and the kernel's OOM killer picked you. You were started again, with full memory.");
         RefreshHud();
+        ShowRecap("loss");
     }
 
     // ---------- the boss: hungd ----------
@@ -612,6 +614,19 @@ public sealed partial class Game : MonoBehaviour
         }
         if (bossRing <= 0) { bossRing = 6.5f; for (int k = 0; k < 12; k++) { float a = k * Mathf.PI / 6f; BossShot(origin, new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 3.2f); } }
     }
+    // The hungd boss throws log lines; one that reaches you costs memory (Expert). Your own commands aren't shots.
+    void TickShots(float dt)
+    {
+        for (int i = shots.Count - 1; i >= 0; i--)
+        {
+            var s = shots[i]; s.pos += s.vel * dt; s.life -= dt; bool gone = s.life <= 0;
+            var t = TileOf(s.pos); if (SolidCell(t.x, t.y)) gone = true;
+            if (!gone && Vector2.Distance(hero + new Vector2(0, .4f), s.pos) < .45f) { Hurt(s.pos); gone = true; }
+            if (gone) { Destroy(s.go); shots.RemoveAt(i); continue; }
+            s.go.transform.position = W3(s.pos, .7f);
+            if (Motion > 0) s.go.transform.rotation = Quaternion.Euler(0, Time.time * 360f, 0);
+        }
+    }
     void BossShot(Vector2 at, Vector2 v) { var s = new Shot { pos = at, vel = v, mine = false, life = 5f }; s.go = new GameObject("logline"); ShotVis(s); s.go.transform.position = W3(at, .7f); shots.Add(s); }
     void HitBoss()
     {
@@ -622,7 +637,7 @@ public sealed partial class Game : MonoBehaviour
     {
         SetFlag("boss"); foreach (var s in shots) Destroy(s.go); shots.Clear(); synth.Play("ok"); synth.Music("vault");
         S.maxMem++; S.mem = S.maxMem; RefreshThings(); RefreshHud();
-        DialogLines("hungd", Content.HungdCalm, () => { ShowRegionDone(); });
+        DialogLines("hungd", Content.HungdCalm, StartIncident1);
         SaveGame();
     }
 
@@ -653,7 +668,7 @@ public sealed partial class Game : MonoBehaviour
         float limit = screen == "booth-attract" ? float.MaxValue : 60f;
         if (idleT > limit && screen != "staff" && screen != "pin") { idleT = 0; ShowBoothAttract(); }
     }
-    public void BoothStart() { boothT = 0; idleT = 0; NewGame(0); Dialog("Booth route", "Three minutes. Find two commands, read the hidden path, and stop the copies.\nMove with the arrows, WASD, the pad or a gamepad. E (or A) uses things. Space throws TERM."); }
+    public void BoothStart() { boothT = 0; idleT = 0; NewGame(0); Dialog("Booth route", "Three minutes. You'll learn to read a file with cat, find hidden files with ls -a, and stop a process, and a whole family of copies, with kill.\nMove with the arrows, WASD, the pad or a gamepad. E (or A) uses things. Space opens the prompt with kill typed for you."); }
     void BoothFinish() { ShowBoothEnd(boothT); }
 
     void HandleGlobalKeys()
@@ -671,7 +686,9 @@ public sealed partial class Game : MonoBehaviour
             if (screen == "play")
             {
                 if (k.eKey.wasPressedThisFrame) Act();
-                if (k.spaceKey.wasPressedThisFrame) { if (Has("kill")) Fire(); else Act(); }
+                // Space opens the prompt with "kill " typed, on release, so the space itself never lands in the prompt.
+                if (k.spaceKey.wasPressedThisFrame) { if (Has("kill")) spaceArmed = true; else Act(); }
+                if (spaceArmed && k.spaceKey.wasReleasedThisFrame) { spaceArmed = false; FillPrompt("kill "); }
                 // Open the prompt on release, so the key that opens it never lands in it, and only for a press made in play
                 // (the Enter that submits a command closes the prompt on its press; its release must not reopen it).
                 if ((k.enterKey.wasPressedThisFrame || k.slashKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) && Time.frameCount > promptCloseFrame + 1) promptArmed = true;
@@ -686,11 +703,12 @@ public sealed partial class Game : MonoBehaviour
         {
             if (g.startButton.wasPressedThisFrame) { if (screen == "play") ShowPause(); else Back(); }
             if (g.buttonEast.wasPressedThisFrame && screen != "play") Back(); // B goes back; in the world it does nothing
-            if (screen == "play") { if (g.buttonSouth.wasPressedThisFrame) Act(); if (g.buttonWest.wasPressedThisFrame) Fire(); if (g.buttonNorth.wasPressedThisFrame) OpenRing(); }
+            if (screen == "play") { if (g.buttonSouth.wasPressedThisFrame) Act(); if (g.buttonWest.wasPressedThisFrame && Has("kill")) OpenRing("kill PID"); if (g.buttonNorth.wasPressedThisFrame) OpenRing(); }
             else if (screen == "dialog" && g.buttonSouth.wasPressedThisFrame) DialogNext();
         }
     }
 
+    bool spaceArmed;
     public void ToggleTheme() { cfg.theme = cfg.theme == "light" ? "dark" : "light"; ApplyTheme(); SaveSettings(); Say("Theme: " + cfg.theme + " (L)", ""); }
     public void ApplyTheme() { Art.SetTheme(cfg.theme == "light"); ApplyLook(); Redraw(); BuildMotes(); if (bossGo) BuildBoss(); if (guideBuilt) BuildMarker(); PlaceHero(); ApplyHudTheme(); Platform.Theme(cfg.theme == "light"); }
     public void ToggleMotion() { cfg.motion = !cfg.motion; cfg.motionSet = true; SaveSettings(); Say(cfg.motion ? "Motion on (M)" : "Motion paused (M)", ""); RefreshHud(); }
@@ -709,9 +727,9 @@ public sealed partial class Game : MonoBehaviour
             case "teleport": hero = new Vector2(c.x + .5f, -c.y - .9f); PlaceHero(true); break;
             case "face": facing = c.n; break;
             case "act": Act(); break;
-            case "fire": Fire(); break;
+            case "answer": AnswerCheck(c.n); break;
             case "next": DialogNext(); break;
-            case "closeall": while (screen == "dialog") DialogNext(); break;
+            case "closeall": for (int i = 0; i < 40 && (screen == "dialog" || screen == "check"); i++) { if (screen == "check") AnswerCheck(0); else DialogNext(); } break;
             case "timescale": Time.timeScale = c.f; break;
             case "theme": cfg.theme = c.value; ApplyTheme(); break;
             case "motion": cfg.motion = c.value == "on"; RefreshHud(); break;
@@ -735,7 +753,7 @@ public sealed partial class Game : MonoBehaviour
     }
     string testResult = "";
 
-    [Serializable] class Pub { public string screen, map, zone, dialogTitle, dialogText, testResult, theme, version, goal, goalTitle, goalHow, promptText, goalMap, goalCmd; public int x, y, mem, maxMem, mobsLeft, shots, goalX, goalY; public bool booth, walking, motion, pad, ready, promptOpen, music, sfx, easy, marker, edgeArrow; public float seconds, boothT, panelScale; public List<string> learned, flags, console, mobs, labels, ring, overflow; public int sw, sh; }
+    [Serializable] class Pub { public string screen, map, zone, dialogTitle, dialogText, testResult, theme, version, goal, goalTitle, goalHow, promptText, goalMap, goalCmd, checkId, goalTag, goalUse, screenText; public int x, y, mem, maxMem, mobsLeft, goalX, goalY; public bool booth, walking, motion, pad, ready, promptOpen, music, sfx, easy, marker, edgeArrow; public float seconds, boothT, panelScale; public List<string> learned, flags, console, mobs, labels, ring, overflow, checkOptions, cardText; public int sw, sh; }
     Goal pubGoal;
     void Publish()
     {
@@ -745,8 +763,8 @@ public sealed partial class Game : MonoBehaviour
         {
             ready = true, version = Content.Version, screen = screen, map = mapName, zone = Pwd, x = t.x, y = t.y, mem = S.mem, maxMem = S.maxMem, booth = booth, walking = walking, motion = cfg.motion, theme = cfg.theme,
             learned = S.learned, flags = S.flags, seconds = S.seconds, boothT = boothT, testResult = testResult, dialogTitle = dialogTitleText, dialogText = dialogBodyText,
-            console = consoleLines.Select(l => l.text).ToList(), mobs = mobs.Select(m => $"{m.kind}:{m.pid}:{TileOf(m.pos).x},{TileOf(m.pos).y}:{(m.hidden ? "hidden" : "seen")}").ToList(),
-            mobsLeft = mobs.Count, shots = shotsFired, pad = padVisible, promptOpen = promptFocused, music = cfg.music, sfx = cfg.sfx, easy = Easy, goal = goalId, goalX = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.x : -1, goalY = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.y : -1, goalMap = pubGoal?.map ?? "", goalCmd = pubGoal?.cmd ?? "", goalTitle = guideBuilt ? goalTitle.text : "", goalHow = guideBuilt ? goalHow.text : "", marker = guideBuilt && marker.activeSelf, edgeArrow = guideBuilt && edgeArrow.resolvedStyle.display == DisplayStyle.Flex, promptText = prompt != null ? prompt.value : "", panelScale = panelScale, ring = ringItems, overflow = lastOverflow, sw = Screen.width, sh = Screen.height,
+            console = consoleLines.Select(l => l.text).ToList(), mobs = mobs.Select(m => $"{m.kind}:{m.pid}:{TileOf(m.pos).x},{TileOf(m.pos).y}:{(m.hidden ? "hidden" : "seen")}:{m.ppid}:{(m.parent ? "parent" : "")}").ToList(),
+            mobsLeft = mobs.Count, checkId = checkNow?.id ?? "", checkOptions = checkOrder, cardText = cardTexts, goalTag = guideBuilt ? goalTag.text : "", pad = padVisible, promptOpen = promptFocused, music = cfg.music, sfx = cfg.sfx, easy = Easy, goal = goalId, goalX = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.x : -1, goalY = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.y : -1, goalMap = pubGoal?.map ?? "", goalCmd = pubGoal?.cmd ?? "", goalUse = pubGoal?.use ?? "", screenText = screen is "play" or "ring" || screenWrap == null ? "" : string.Join("\n", screenWrap.Query<Label>().ToList().Select(l => l.text)), goalTitle = guideBuilt ? goalTitle.text : "", goalHow = guideBuilt ? goalHow.text : "", marker = guideBuilt && marker.activeSelf, edgeArrow = guideBuilt && edgeArrow.resolvedStyle.display == DisplayStyle.Flex, promptText = prompt != null ? prompt.value : "", panelScale = panelScale, ring = ringItems, overflow = lastOverflow, sw = Screen.width, sh = Screen.height,
             labels = labelTexts,
         };
         Platform.Publish(JsonUtility.ToJson(p));

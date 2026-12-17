@@ -86,13 +86,18 @@ const esc = async (page) => { await page.keyboard.press('Escape'); await pause(3
   await click(page, 'Menu'); await click(page, 'Settings'); await row(3); await click(page, 'Back'); await click(page, 'Resume');
 
   // ---- region done card ----
-  await cmd(page, { cmd: 'screen', value: 'done' }); s = await click(page, 'Keep exploring'); ok(s.screen === 'play', 'done card: Keep exploring returns to the game');
+  await cmd(page, { cmd: 'screen', value: 'done' }); s = await L.state(page); ok(s.checkId === 'status' && s.checkOptions.length >= 3, 'done card: a question about a real systemctl status block');
+  s = await click(page, s.checkOptions[0]); ok(s.screen === 'done' && s.cardText.length > 0, 'done card: clicking an answer says right or not, and why');
+  s = await click(page, 'Keep exploring'); ok(s.screen === 'play', 'done card: Keep exploring returns to the game');
+  await cmd(page, { cmd: 'screen', value: 'check:grepfile' }); s = await L.state(page); ok(s.screen === 'check' && s.checkId === 'grepfile', 'a check card opens');
+  s = await click(page, s.checkOptions[0]); s = await click(page, 'Back to the game'); ok(s.screen === 'play', 'check card: answer, then Back to the game');
 
   // ---- save, title, continue, start over ----
-  await click(page, 'Menu'); s = await click(page, 'Save and go to the title screen'); ok(s.screen === 'title', 'menu: Save and go to the title screen');
+  await click(page, 'Menu'); s = await click(page, 'Save and go to the title screen'); ok(s.screen === 'recap', 'menu: Save and go to the title screen shows what you take with you first');
+  s = await click(page, 'Go to the title screen'); ok(s.screen === 'title', 'recap: Go to the title screen');
   ok((await L.buttons(page)).some((x) => x.t === 'Continue'), 'title: the saved slot offers Continue');
   s = await click(page, 'Continue'); ok(s.screen === 'play' && s.x === 35, 'title: Continue returns to where you saved');
-  await click(page, 'Menu'); await click(page, 'Save and go to the title screen');
+  await click(page, 'Menu'); await click(page, 'Save and go to the title screen'); s = await esc(page); ok(s.screen === 'title', 'recap: Esc goes to the title');
   s = await click(page, 'Start over'); ok(s.screen === 'confirm', 'title: Start over asks first');
   s = await click(page, 'Keep it'); ok(s.screen === 'title' && (await L.buttons(page)).some((x) => x.t === 'Continue'), 'confirm: Keep it keeps the save');
   await click(page, 'Start over'); s = await esc(page); ok(s.screen === 'title', 'confirm: Esc keeps the save');

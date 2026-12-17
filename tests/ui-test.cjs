@@ -29,16 +29,22 @@ const { ok, cmd, type, until, closeDialogs } = L;
   s = await until(page, (x) => x.console.some((l) => l === '$ pwd'), 'typed pwd'); ok(s.console.includes('/home/you'), 'Enter opens the prompt; Tab completes pw to pwd; Enter runs it');
   await new Promise((r) => setTimeout(r, 300)); s = await L.state(page); ok(s.screen === 'play' && !s.promptOpen, 'submitting a command with Enter closes the prompt (its release does not reopen it)'); await page.keyboard.press('Enter'); await new Promise((r) => setTimeout(r, 300)); await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
   s = await until(page, (x) => x.console.filter((l) => l === '$ pwd').length >= 2, 'history'); ok(true, 'Up arrow recalls the last command');
-  await page.keyboard.press('KeyQ'); s = await until(page, (x) => x.screen === 'ring', 'ring'); ok(s.ring.includes('cat README') && s.ring.includes('ls -a'), 'Q opens the command list with commands that fit here');
+  await page.keyboard.press('KeyQ'); s = await until(page, (x) => x.screen === 'ring', 'ring'); ok(s.ring.includes('cat FILE') && s.ring.includes('ls -a') && s.ring.includes('kill PID') && !s.ring.includes('cat README'), 'Q lists the command forms you know, not filled-in answers');
+  await page.keyboard.press('Escape'); await until(page, (x) => x.screen === 'play', 'ring closes');
+  await page.keyboard.press('KeyQ'); await until(page, (x) => x.screen === 'ring', 'ring');
+  s = await L.click(page, 'cat FILE'); ok(s.screen === 'ring' && s.ring.includes('README'), 'picking a form with a placeholder asks which: the files here');
+  s = await L.click(page, 'README', { to: 'dialog' }); ok(s.dialogTitle === 'README', 'picking README runs cat README'); await closeDialogs(page);
+  await page.keyboard.press('KeyQ'); s = await until(page, (x) => x.screen === 'ring', 'ring');
   await page.keyboard.press('Escape'); s = await until(page, (x) => x.screen === 'play', 'ring closes'); ok(true, 'Esc closes the command list');
   await page.keyboard.press('KeyH'); s = await until(page, (x) => x.screen === 'hint', 'hint'); ok(true, 'H opens a hint'); await page.keyboard.press('Escape'); await until(page, (x) => x.screen === 'play', 'hint closes');
   await page.keyboard.press('KeyB'); s = await until(page, (x) => x.screen === 'book', 'book'); ok(true, 'B opens the ability book'); await page.keyboard.press('Escape'); await until(page, (x) => x.screen === 'play', 'book closes');
   await page.keyboard.press('Escape'); s = await until(page, (x) => x.screen === 'menu', 'pause'); ok(true, 'Esc opens the pause menu'); await page.keyboard.press('Escape'); await until(page, (x) => x.screen === 'play', 'resume');
-  s = await type(page, 'sudo rm -rf /'); ok(s.console.some((l) => l.includes('bash: sudo: command not found')), 'unknown commands answer like bash');
+  s = await type(page, 'rm -rf /'); ok(s.console.some((l) => l.includes('bash: rm: command not found')), 'unknown commands answer like bash');
+  s = await type(page, 'sudo rm -rf /'); ok(s.console.some((l) => l.includes('sudo: rm: command not found')), 'and like sudo, after sudo');
   // the world slows to a quarter while the prompt is open
   {
     await cmd(page, { cmd: 'teleport', x: 39, y: 28 }); await new Promise((r) => setTimeout(r, 300));
-    const pos = async () => Object.fromEntries((await L.state(page)).mobs.filter((m) => m.startsWith('runaway')).map((m) => { const p = m.split(':'); return [p[1], p[2].split(',').map(Number)]; }));
+    const pos = async () => Object.fromEntries(L.mobs(await L.state(page), 'runaway').map((m) => [m.pid, [m.x, m.y]]));
     const moved = (a, b) => Object.keys(a).filter((k) => b[k]).reduce((t, k) => t + Math.hypot(a[k][0] - b[k][0], a[k][1] - b[k][1]), 0);
     let a = await pos(); await new Promise((r) => setTimeout(r, 1500)); const free = moved(a, await pos());
     await page.keyboard.press('Enter'); await new Promise((r) => setTimeout(r, 200)); a = await pos(); await new Promise((r) => setTimeout(r, 1500)); const typing = moved(a, await pos());
