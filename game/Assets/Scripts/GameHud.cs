@@ -54,19 +54,21 @@ public sealed partial class Game
         consoleBody = El(null, consoleEl);
         var row = El("promptrow", consoleEl); Lbl("you@userland $", "ps", row);
         prompt = new TextField { maxLength = 120 }; prompt.isDelayed = false; row.Add(prompt);
-        promptHint = Lbl("Press Enter to type a command · Tab completes · Esc to walk again", "prompthint", consoleEl);
-        prompt.RegisterCallback<FocusInEvent>(_ => { promptFocused = true; padMove = Vector2.zero; });
-        prompt.RegisterCallback<FocusOutEvent>(_ => { promptFocused = false; });
+        PromptFocusable(false); // only Enter, /, the Type button or a click opens it: never the arrow keys moving focus
+        prompt.RegisterCallback<PointerDownEvent>(_ => FocusPrompt(), TrickleDown.TrickleDown);
+        promptHint = Lbl("E next to something builds a command · Enter types one", "prompthint", consoleEl);
+        prompt.RegisterCallback<FocusInEvent>(_ => { if (Quest) { prompt.schedule.Execute(() => prompt.Blur()); promptFocused = false; return; } promptFocused = true; if (!Beginner) padMove = Vector2.zero; });
+        prompt.RegisterCallback<FocusOutEvent>(_ => { promptFocused = false; PromptFocusable(false); });
         prompt.RegisterValueChangedCallback(e => { if (e.newValue == "/" && Time.frameCount <= promptFocusFrame + 4) prompt.SetValueWithoutNotify(""); }); // the / that opened the prompt
         prompt.RegisterCallback<KeyDownEvent>(OnPromptKey, TrickleDown.TrickleDown);
+        if (InsideLinux && !Beginner || Quest) { row.style.display = DisplayStyle.None; promptHint.style.display = DisplayStyle.None; } // nothing to type in Inside Linux
 
         // touch pad
         padEl = El("pad", hudLayer); padEl.pickingMode = PickingMode.Ignore;
         var dpad = El("dpad", padEl);
         PadKey(dpad, "up", 0, Vector2.up); PadKey(dpad, "down", 1, Vector2.down); PadKey(dpad, "left", 2, Vector2.left); PadKey(dpad, "right", 3, Vector2.right);
         var ab = El("abtns", padEl); var abRow = El("row", ab);
-        Btn("Cmds", OpenRing, null, abRow).tooltip = "Command list";
-        Btn("Type", () => FocusPrompt(), null, abRow).tooltip = "Type a command";
+        if (!InsideLinux) { Btn("Cmds", OpenRing, null, abRow).tooltip = "Command list"; Btn("Type", () => FocusPrompt(), null, abRow).tooltip = "Type a command"; }
         Btn("Use", Act, "act", ab).tooltip = "Use, or send TERM";
 
         // dialog
@@ -76,7 +78,9 @@ public sealed partial class Game
 
         // command list (the ring)
         ringWrap = El("ringwrap hidden", root);
-        var ring = El("ring", ringWrap); Lbl("Commands", "title", ring); Lbl("Pick one to run it. Typing them works too.", "muted", ring);
+        var ring = El("ring", ringWrap); ringTitle = Lbl("Commands", "title", ring); ringLine = Lbl("$ ", "mono ringline", ring);
+        ringSudo = Btn("sudo: off", () => { bSudo = !bSudo; DrawBuilder(); }, "btn-small", ring); ringSudo.tooltip = "Run the command as root (sudo). Some commands need it; most don't.";
+        ringSub = Lbl("", "muted", ring);
         var sv = new ScrollView(); ring.Add(sv); ringGrid = El("grid", sv.contentContainer);
         Btn("Close", CloseRing, null, ring);
         ringWrap.RegisterCallback<PointerDownEvent>(e => { if (e.target == ringWrap) CloseRing(); });
@@ -112,13 +116,14 @@ public sealed partial class Game
     void OnPromptKey(KeyDownEvent e)
     {
         if (e.character == '\n' || e.character == '\r') { e.StopImmediatePropagation(); return; } // one-line prompt: a newline must never reach the field (it swallows the next key)
-        if ((e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) && Time.frameCount <= promptFocusFrame + 1) { e.StopImmediatePropagation(); return; } // the Enter that opened the prompt
+        if ((e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) && Time.frameCount == promptFocusFrame) { e.StopImmediatePropagation(); return; } // the Enter that opened the prompt (it opens on release, so only that frame; on a slow machine a quick typist's next Enter must still run)
         if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)
         {
+            if (Beginner) { var bt = prompt.value; prompt.SetValueWithoutNotify(""); if (bt.Trim() == "") { if (coachSee) CoachNext(); else { prompt.Blur(); promptFocused = false; promptCloseFrame = Time.frameCount; } } else { PwdBefore = Pwd; int e0 = errs; RunCommand(bt, false); CoachAfter(bt, e0); } e.StopImmediatePropagation(); return; }
             var text = prompt.value; prompt.SetValueWithoutNotify(""); prompt.Blur(); promptFocused = false; promptCloseFrame = Time.frameCount; promptArmed = false;
             RunCommand(text, false); e.StopImmediatePropagation(); return;
         }
-        if (e.keyCode == KeyCode.Tab) { prompt.SetValueWithoutNotify(Complete(prompt.value)); prompt.schedule.Execute(() => { prompt.Focus(); prompt.SelectRange(prompt.value.Length, prompt.value.Length); }); e.StopImmediatePropagation(); return; }
+        if (e.keyCode == KeyCode.Tab) { prompt.SetValueWithoutNotify(Complete(prompt.value)); prompt.schedule.Execute(() => { PromptFocusable(true); prompt.Focus(); promptFocused = true; prompt.SelectRange(prompt.value.Length, prompt.value.Length); }); e.StopImmediatePropagation(); return; }
         if (e.keyCode == KeyCode.Escape) { prompt.Blur(); promptFocused = false; promptCloseFrame = Time.frameCount; promptArmed = false; e.StopImmediatePropagation(); return; }
         if (e.keyCode == KeyCode.UpArrow && history.Count > 0) { histPos = Mathf.Max(0, histPos - 1); prompt.SetValueWithoutNotify(history[histPos]); e.StopImmediatePropagation(); }
         if (e.keyCode == KeyCode.DownArrow && history.Count > 0) { histPos = Mathf.Min(history.Count, histPos + 1); prompt.SetValueWithoutNotify(histPos < history.Count ? history[histPos] : ""); e.StopImmediatePropagation(); }
@@ -126,7 +131,11 @@ public sealed partial class Game
     }
 
     int promptFocusFrame = -10; int promptCloseFrame = -10; bool promptArmed;
-    public void FocusPrompt() { if (screen != "play") return; promptFocusFrame = Time.frameCount; prompt.Focus(); promptFocused = true; }
+    // a TextField hands focus to its inner text input, so both must be switched
+    void PromptFocusable(bool on) { prompt.focusable = on; foreach (var e in prompt.Query<VisualElement>().ToList()) if (e != prompt && e.focusable != on && (e is TextElement || e.GetType().Name.Contains("TextInput"))) e.focusable = on; }
+    public void FocusPrompt() { if (screen != "play") return; promptFocusFrame = Time.frameCount; PromptFocusable(true); prompt.Focus(); promptFocused = !Beginner || PromptHasFocus(); }
+    // where the keyboard really goes: the prompt or its inner text input
+    bool PromptHasFocus() { var f = root?.panel?.focusController?.focusedElement as VisualElement; return f != null && (f == prompt || prompt.Contains(f)); }
 
     // ---------- every frame ----------
     void UpdateHud(float dt)
@@ -167,14 +176,17 @@ public sealed partial class Game
         padVisible = inPlay && (cfg.pad == "on" || cfg.pad == "auto" && Platform.HasTouch);
         padEl.style.display = padVisible ? DisplayStyle.Flex : DisplayStyle.None;
         root.EnableInClassList("withpad", padVisible);
-        promptHint.text = padVisible ? "Tap Type to enter a command, or Cmds to pick one" : "Press Enter to type a command · Tab completes · Esc to walk again";
+        promptHint.text = padVisible ? "Tap something, or Cmds, to build a command" : promptFocused ? "Type a command · Tab completes · Esc to walk again" : "E next to something builds a command · Enter types one";
         promptHint.style.display = S.learned.Count < 3 || padVisible ? DisplayStyle.Flex : DisplayStyle.None;
+        if (Beginner) { promptHint.text = Quest ? "Arrows walk  ·  walk into things (or E) to use them  ·  B: Command Book  ·  ?: where next" : "Enter: open the terminal and run a command  ·  Esc: back to walking  ·  Up arrow: your last command"; promptHint.style.display = DisplayStyle.Flex; }
         RedrawConsole();
     }
 
     // ---------- console ----------
     public void Say(string text, string cls)
     {
+        qCap?.AddRange(Content.Clean(text).Split('\n')); // what a command printed, for the pop-up terminal
+        if (capture != null && cls != "err" && cls != "cmd") { foreach (var l in Content.Clean(text).Split('\n')) capture.Add(l); return; }
         foreach (var l in Content.Clean(text).Split('\n')) consoleLines.Add((l, cls));
         while (consoleLines.Count > 40) consoleLines.RemoveAt(0);
         RedrawConsole();
@@ -182,10 +194,11 @@ public sealed partial class Game
     void RedrawConsole()
     {
         if (consoleBody == null) return;
-        consoleBody.Clear(); int show = root.ClassListContains("short") ? 3 : root.ClassListContains("phone") ? 4 : 5;
+        consoleBody.Clear(); int show = Beginner ? (root.ClassListContains("short") ? 4 : root.ClassListContains("phone") ? 6 : 9) : root.ClassListContains("short") ? 3 : root.ClassListContains("phone") ? 4 : 5;
         var last = consoleLines.Skip(Mathf.Max(0, consoleLines.Count - show)).ToList();
         for (int i = 0; i < last.Count; i++) { var l = Lbl(last[i].text, "line " + last[i].cls, consoleBody); if (i < last.Count - 2) l.AddToClassList("old"); }
-        if (last.Count == 0) Lbl("Welcome. Walk with the arrows, WASD, the pad or a gamepad.", "line", consoleBody);
+        if (last.Count == 0 && Beginner && !Quest) Lbl("This is the terminal. Press Enter to type here.", "line", consoleBody);
+        else if (last.Count == 0) Lbl("Welcome. Walk with the arrows, WASD, the pad or a gamepad.", "line", consoleBody);
     }
 
     public void Toast(string s) { toastLabel.text = s; toastWrap.RemoveFromClassList("hidden"); toastUntil = Time.time + 2.6f; }
@@ -202,24 +215,27 @@ public sealed partial class Game
             if (pp.x < -40 || pp.y < -20 || pp.x > size.width + 40 || pp.y > size.height + 20) return;
             if (n >= labelPool.Count) { var nl = Lbl("", "wlabel", labelsLayer); nl.pickingMode = PickingMode.Ignore; labelPool.Add(nl); }
             var lb = labelPool[n++]; lb.text = text; lb.style.display = DisplayStyle.Flex;
-            lb.EnableInClassList("pid", cls == "pid"); lb.EnableInClassList("lit", cls == "lit");
+            lb.EnableInClassList("pid", cls == "pid"); lb.EnableInClassList("lit", cls == "lit"); lb.EnableInClassList("use", cls == "use");
             float w = Mathf.Max(lb.resolvedStyle.width, text.Length * 7.5f + 12);
             lb.style.left = Mathf.Clamp(pp.x - w / 2, 2, size.width - w - 2); lb.style.top = Mathf.Clamp(pp.y - 22, 2, size.height - 24);
             labelTexts.Add(text);
         }
-        foreach (var m in mobs) if (!m.hidden && Vector2.Distance(m.pos, hero) < 12) Place(W3(m.pos + new Vector2(0, .25f), m.kind == "fork" && m.gen == 0 ? 1.45f : 1.1f), m.label != null ? m.label + " · " + m.pid : m.pid, "pid");
+        foreach (var m in mobs) if (!m.hidden && Vector2.Distance(m.pos, hero) < 12) Place(W3(m.pos + new Vector2(0, .25f), m.kind == "fork" && m.parent ? 1.45f : 1.1f), m.label != null ? m.label + " · " + m.pid : m.kind == "fork" ? "PID " + m.pid + " · PPID " + m.ppid : m.pid, "pid");
         bool showAll = Time.time < labelsUntil;
-        var near = Facing(1.6f);
+        var near = screen == "play" ? NearUsable() : null; // what E would use now: labelled "E · name"
         foreach (var t in things)
         {
             if (t.hidden || t.kind is "item" or "mem" or "scroll" or "exit") continue;
             if (!(showAll && InZone(t.t, zone) || t == near || t.lit)) continue;
-            string text = t.kind == "chest" ? (Has(t.name) ? "(empty)" : "package") : t.kind == "npc" ? (t.name == "manifest" ? "Manifest" : "cron") : t.kind == "hydra" ? (Flag("hydra-gone") ? "" : "orphaned libraries") : t.kind == "hatch" ? "hatch" : t.kind == "plate" ? "port 9090" : t.name;
-            Place(W3(TileCenter(t.t), t.kind == "hydra" ? 1.9f : t.kind is "plate" or "hatch" ? .55f : 1.2f), text, t.lit ? "lit" : "");
+            string text = QKinds.Contains(t.kind) ? QLabel(t) : t.kind == "chest" ? (Has(t.name) ? "(empty)" : "package") : t.kind == "npc" ? (t.name == "manifest" ? "Manifest" : "cron") : t.kind == "hydra" ? (Flag("hydra-gone") ? "" : "orphaned libraries") : t.kind == "hatch" ? "hatch" : t.kind == "plate" ? "port 9090" : t.name;
+            if (t == near) text = "E · " + (text == "" ? "use" : text);
+            Place(W3(TileCenter(t.t), t.kind == "hydra" ? 1.9f : t.kind is "plate" or "hatch" ? .55f : 1.2f), text, t == near ? "use" : t.lit ? "lit" : "");
         }
         if (mapName == "vault" && bossGo && Vector2.Distance(bossPos, hero) < 12) Place(W3(bossPos + new Vector2(0, 1.1f), 3.0f), "hungd.service · " + UnitState("hungd.service"), Flag("boss") ? "" : "pid");
         if (mapName == "vault") foreach (var (ch, unit, x, y) in new[] { ('A', "hall.service", 20, 32), ('C', "bridge.service", 30, 18), ('D', "lamp.service", 20, 13) })
                 if (Vector2.Distance(new Vector2(x, -y), hero) < 3.2f) Place(W3(new Vector2(x, -y - .5f), 1.5f), unit + " · " + UnitState(unit), "");
+        if (mapName == "vault" && Flag("inc1") && Vector2.Distance(new Vector2(10, -2), hero) < 8) Place(W3(new Vector2(10.5f, -2.5f), 1.2f), "exit.service · " + UnitState("exit.service"), Flag("inc1-fixed") ? "" : "pid");
+        if (mapName == "bazaar" && Flag("inc2") && Vector2.Distance(new Vector2(8, -31), hero) < 8) Place(W3(new Vector2(8.5f, -31.5f), 1.6f), "lantern.service · " + UnitState("lantern.service"), Flag("inc2-fixed") ? "" : "pid");
         for (int i = n; i < labelPool.Count; i++) labelPool[i].style.display = DisplayStyle.None;
     }
 
@@ -250,19 +266,89 @@ public sealed partial class Game
     {
         if (screen != "dialog") return;
         if (dialogQueue.Count > 0) { ShowNextDialog(); return; }
-        dialogWrap.AddToClassList("hidden"); dialogTitleText = dialogBodyText = ""; screen = "play"; RefreshHud();
+        DropFocus(); dialogWrap.AddToClassList("hidden"); dialogTitleText = dialogBodyText = ""; screen = "play"; RefreshHud();
         var d = dialogDone; dialogDone = null; d?.Invoke();
     }
 
     // ---------- command list ----------
-    public void OpenRing()
+    // The command builder: you never have to type. E next to something (or tapping it), Q, Space or the Cmds button opens
+    // it. Pick the command, then its form, then what it acts on; sudo is a switch, so running as root is your call too.
+    // The command line builds up at the top as you choose, and runs when the last piece is picked. Typing still works.
+    Label ringTitle, ringSub, ringLine; Button ringSudo;
+    string bVerb, bForm, bTarget; bool bSudo, bReady;
+    public void OpenRing() => OpenBuilder(null, null, null);
+    public void OpenRing(string form) => OpenBuilder(form?.Split(' ')[0], form, null); // "kill PID": X on a gamepad
+    public void OpenBuilder(string verb, string form, string target)
+    {
+        if (screen != "play" && screen != "ring") return;
+        if (screen == "play") { bSudo = false; bReady = false; bTarget = target; synth.Play("blip"); }
+        bVerb = verb; bForm = form; DrawBuilder();
+        screen = "ring"; ringWrap.RemoveFromClassList("hidden"); RefreshHud();
+    }
+    // "Show me" in the Goal box (first time only): the builder with the whole command already chosen, and a Run button.
+    public void ShowMeBuilder(string cmd)
     {
         if (screen != "play") return;
-        ringItems = Suggestions(); ringGrid.Clear();
-        foreach (var s in ringItems) { var cmd = s; Btn(cmd, () => RunCommand(cmd, false), null, ringGrid); }
-        screen = "ring"; ringWrap.RemoveFromClassList("hidden"); RefreshHud();
+        bool sudo = cmd.StartsWith("sudo "); var bare = sudo ? cmd.Substring(5) : cmd;
+        foreach (var (verb, forms) in Content.Builder)
+            foreach (var f in forms)
+            {
+                var ph = PlaceholderIn(f); string value = null;
+                if (ph == null) { if (f != bare) continue; }
+                else
+                {
+                    int k = f.IndexOf(ph); string pre = f.Substring(0, k), suf = f.Substring(k + ph.Length);
+                    if (!bare.StartsWith(pre) || !bare.EndsWith(suf) || bare.Length <= pre.Length + suf.Length) continue;
+                    value = bare.Substring(k, bare.Length - pre.Length - suf.Length); if (value.Contains(' ')) continue;
+                }
+                bSudo = sudo; bVerb = verb; bForm = f; bTarget = value; bReady = true;
+                DrawBuilder(); screen = "ring"; ringWrap.RemoveFromClassList("hidden"); RefreshHud(); return;
+            }
+        FillPrompt(cmd); // a command the builder has no form for: put it in the prompt
+    }
+    string Assemble()
+    {
+        var line = bForm ?? (bVerb ?? "");
+        if (bForm != null && PlaceholderIn(bForm) != null && bTarget != null && (bReady || Candidates(bForm).Contains(bTarget))) line = Fill(bForm, bTarget);
+        return (bSudo ? "sudo " : "") + line;
+    }
+    void DrawBuilder()
+    {
+        ringGrid.Clear(); var items = new List<string>();
+        ringLine.text = "$ " + Assemble() + (bReady ? "" : " ▌");
+        ringSudo.text = bSudo ? "sudo: on (run as root)" : "sudo: off";
+        ringSudo.EnableInClassList("btn-primary", bSudo);
+        if (bReady)
+        {
+            ringTitle.text = "Run this command?"; ringSub.text = "Each part was chosen for you this once. Next time you choose.";
+            Btn("Run", () => RunCommand(Assemble(), false), "btn-primary", ringGrid); items.Add("Run");
+        }
+        else if (bVerb == null)
+        {
+            ringTitle.text = bTarget != null ? "Run a command on " + bTarget : "Build a command";
+            ringSub.text = "1. Which command?";
+            foreach (var (verb, forms) in Content.Builder)
+                if (Has(Content.BuilderAbility(verb)) || verb == "pwd") { var v = verb; items.Add(v); Btn(v, () => { bVerb = v; var fs = Forms(v); bForm = fs.Length == 1 ? fs[0] : null; Step(); }, "mono", ringGrid); }
+        }
+        else if (bForm == null)
+        {
+            ringTitle.text = bVerb; ringSub.text = "2. Which form?";
+            foreach (var f in Forms(bVerb)) { var ff = f; items.Add(ff); Btn(ff, () => { bForm = ff; Step(); }, "mono", ringGrid); }
+        }
+        else
+        {
+            var ph = PlaceholderIn(bForm); var cands = Candidates(bForm);
+            if (bTarget != null && cands.Contains(bTarget)) { cands.Remove(bTarget); cands.Insert(0, bTarget); }
+            ringTitle.text = bForm; ringSub.text = cands.Count == 0 ? "Nothing here fits " + ph + ". Go back and pick another form." : "3. Which " + ph + "?";
+            foreach (var v in cands) { var vv = v; items.Add(vv); Btn(vv, () => { var nf = Fill(bForm, vv); if (PlaceholderIn(nf) != null) { bForm = nf; DrawBuilder(); } else RunCommand((bSudo ? "sudo " : "") + nf, false); }, vv == bTarget ? "mono btn-primary" : "mono", ringGrid); }
+        }
+        if (bVerb != null || bReady) Btn("Back", () => { if (bReady) { bReady = false; bForm = null; bVerb = null; } else if (bForm != null && Forms(bVerb).Length > 1) bForm = null; else { bForm = null; bVerb = null; } DrawBuilder(); }, null, ringGrid);
+        ringItems = items;
         ringGrid.schedule.Execute(() => { if (ringGrid.childCount > 0) ringGrid[0].Focus(); }).ExecuteLater(30);
     }
+    static string[] Forms(string verb) => Content.Builder.FirstOrDefault(b => b.verb == verb).forms ?? new[] { verb };
+    // a form with nothing left to choose runs at once
+    void Step() { if (bForm != null && PlaceholderIn(bForm) == null) { RunCommand((bSudo ? "sudo " : "") + bForm, false); return; } DrawBuilder(); }
     public void CloseRing() { CloseRingQuiet(); if (screen == "ring") screen = "play"; RefreshHud(); }
     void CloseRingQuiet() { ringWrap.AddToClassList("hidden"); if (screen == "ring") screen = "play"; }
 
@@ -282,7 +368,10 @@ public sealed partial class Game
         return sv.contentContainer;
     }
     public void ResetOverlays() { dialogQueue.Clear(); dialogDone = null; dialogWrap.AddToClassList("hidden"); ringWrap.AddToClassList("hidden"); dialogTitleText = dialogBodyText = ""; prompt.Blur(); promptFocused = false; padTouches.Clear(); padMove = Vector2.zero; }
-    public void HideScreens() { screenWrap.AddToClassList("hidden"); screenWrap.Clear(); synth.Pause(false); RefreshHud(); }
+    // A card that closes while one of its buttons holds keyboard focus leaves focus on a button that is gone, and the
+    // keys typed next go nowhere: let go of it first.
+    void DropFocus() { var f = root?.panel?.focusController?.focusedElement as VisualElement; if (f != null && f != prompt && !prompt.Contains(f)) f.Blur(); }
+    public void HideScreens() { DropFocus(); screenWrap.AddToClassList("hidden"); screenWrap.Clear(); synth.Pause(false); RefreshHud(); }
     void FocusFirst() { screenWrap.schedule.Execute(() => { var b = screenWrap.Q<Button>(); b?.Focus(); }).ExecuteLater(40); }
 
     public void Back()
@@ -297,6 +386,8 @@ public sealed partial class Game
                 if (screenBefore == "menu") ShowPause(); else if (screenBefore == "title") ShowTitle(); else if (screenBefore == "booth-attract") ShowBoothAttract(); else Resume(); break;
             case "staff": case "pin": if (booth) ShowBoothAttract(); else ShowTitle(); break;
             case "done": Resume(); break;
+            case "check": checkNow = null; checkMissKey = null; Resume(); break;
+            case "recap": if (S.mem > 0 && screenBefore != "menu") Resume(); else ShowTitle(); break;
             case "confirm": ShowTitle(); break;
             case "booth-end": case "booth-thanks": ShowBoothAttract(); break;
         }
@@ -307,7 +398,7 @@ public sealed partial class Game
     {
         ResetOverlays(); screen = "title"; var c = Card("title");
         Lbl("Userland", "h1", c);
-        Lbl("An adventure inside a Linux system. Real commands are your items: each one you find opens a new part of the world.", "p", c);
+        Lbl(Content.LearnTitle[0], "p learn", c); Lbl((InsideLinux ? "An adventure inside a Linux system. " : "An adventure inside a Linux system, where real commands are your tools. ") + Content.LearnTitle[1], "small", c);
         Lbl("Save slots", "h3", c);
         for (int i = 1; i <= 3; i++)
         {
@@ -323,8 +414,7 @@ public sealed partial class Game
         }
         var btns = El("btns", c);
         Btn("How to play", ShowHelp, null, btns); Btn("Ability book", ShowBook, null, btns); Btn("Settings", ShowSettings, null, btns);
-        Lbl($"v{Content.Version} · works offline · L light or dark · M pause motion · Built with Unity", "small", c);
-        Lbl("Every command and fact is checked against the Linux man pages and the RHEL 10 documentation.", "small", c);
+        Lbl($"v{Content.Version} · works offline · L light or dark · M pause motion · Built with Unity · every fact checked against the man pages and the RHEL 10 docs", "small", c);
         synth.Music("home"); FocusFirst();
     }
     void ConfirmStartOver(int n)
@@ -341,7 +431,7 @@ public sealed partial class Game
         var b = El("btns stack", c); b.style.flexDirection = FlexDirection.Column;
         Btn("Resume", Resume, "btn-primary", b); Btn("Hint: where next?", ShowHint, null, b); Btn("Ability book", ShowBook, null, b);
         Btn("Settings", ShowSettings, null, b); Btn("How to play", ShowHelp, null, b);
-        if (!booth) Btn("Save and go to the title screen", () => { SaveGame(); ShowTitle(); }, null, b);
+        if (!booth) Btn("Save and go to the title screen", () => { SaveGame(); ShowRecap("quit"); }, null, b);
         FocusFirst();
     }
 
@@ -356,7 +446,7 @@ public sealed partial class Game
         Row("Sound effects", cfg.sfx ? "On" : "Off", () => { cfg.sfx = !cfg.sfx; synth.sfxOn = cfg.sfx; });
         Row("On-screen pad", cfg.pad == "auto" ? "Auto (touch screens)" : cfg.pad == "on" ? "Always" : "Off", () => { cfg.pad = cfg.pad == "auto" ? "on" : cfg.pad == "on" ? "off" : "auto"; });
         SaveSettings();
-        Lbl("Easy: the Goal box shows the exact command, a yellow arrow points the way, and runaways can't hurt you. Expert: only the goal, and runaways cost memory.", "small", c);
+        Lbl(InsideLinux ? "Easy: the Goal box says what to do and a yellow marker points the way. Expert: only the goal, no marker." : "Easy: the Goal box shows a command the first time you need it, then only its form; a yellow arrow points the way; runaways can't hurt you. Expert: only the goal, and runaways cost memory.", "small", c);
         Lbl("Pause motion stops the water, the bobbing and the camera glide. The game respects your system's reduced-motion setting.", "small", c);
         Btn("Back", Back, "btn-primary", El("btns", c)); FocusFirst();
     }
@@ -364,21 +454,55 @@ public sealed partial class Game
     public void ShowHelp()
     {
         var c = Card("help"); Lbl("How to play", "h2", c);
+        if (Quest)
+        {
+            Lbl("Your mission: the owner of this computer has vanished and locked their last file in a vault. Get into the vault. On the way you'll learn Linux from the very first command.", "p", c);
+            Lbl("Walk", "h3", c); Lbl("Arrow keys or WASD, the on-screen pad, a gamepad, or click a spot. Walk into things, or press E or Enter next to them, to use them.", "p", c);
+            Lbl("Learn at shrines", "h3", c); Lbl("Glowing shrines teach one command each. Type it once and it goes into your Command Book (B). Shrines are the only place the game shows a command.", "p", c);
+            Lbl("Answer what's in your way", "h3", c); Lbl("Things in your way ask a question, not a command: a lost ghost asks where you are. A small terminal opens; type the command that answers and press Enter. A wrong command explains what it does instead. Esc leaves.", "p", c);
+            Lbl("Area 1", "h3", c); Lbl("Break the three seals on the garden gate, open it with cd, and beat the Glitch in the garden. The ? button says where to go next.", "p", c);
+            Btn("Back", Back, "btn-primary", El("btns", c)); FocusFirst(); return;
+        }
+        if (Beginner)
+        {
+            Lbl("Your mission: the owner of this computer has vanished, and you're taking it over. On the way you'll learn Linux from the very first command.", "p", c);
+            Lbl("Walk and type", "h3", c); Lbl("Walk with the arrow keys or WASD, the on-screen pad, a gamepad, or by clicking a spot. Press Enter to open the terminal at the bottom and type a command; press Esc to go back to walking.", "p", c);
+            Lbl("How each lesson works", "h3", c); Lbl("The card at the top says what to do: walk to the yellow marker, or press Enter and type the command it shows (or tap Type it for me). The card then explains what happened. Press Enter, or Next, to go on.", "p", c);
+            Lbl("Challenges", "h3", c); Lbl("After a few commands, a challenge asks for a result without showing the command. Stuck? Tap Hint once for a clue, twice for the answer. An answer you needed comes back later as a question.", "p", c);
+            Lbl("Folders are places", "h3", c); Lbl("Every place in the world is a folder. Walking into one is the same as cd: the top bar shows where you are. cd moves you without walking.", "p", c);
+            Lbl("Keys", "h3", c); Lbl("Arrows or WASD walk · Enter opens the terminal, then runs a command · in the terminal, Up arrow brings back your last command and Tab completes a name · Esc goes back to walking, and Esc while walking opens the menu. The ? and Book buttons give a hint and the commands you've learned.", "p", c);
+            Btn("Back", Back, "btn-primary", El("btns", c)); FocusFirst(); return;
+        }
+        if (InsideLinux)
+        {
+            Lbl("You are a new process: a program that just started on a Linux computer. The computer is drawn as a map, and every folder is a place.", "p", c);
+            Lbl("What you'll learn", "h3", c); foreach (var l in Content.LearnTitle) Lbl(l, "p", c);
+            Lbl("Move", "h3", c); Lbl("Arrow keys or WASD: one press, one step (hold to keep walking) · tap where you want to go · the on-screen pad · a gamepad's stick or d-pad.", "p", c);
+            Lbl("Use things", "h3", c); Lbl("Walk up to something: its label shows E. Press E, A or Space, or tap it. A file shows its lock plate: pick a lock or an answer.", "p", c);
+            Lbl("Mistakes", "h3", c); Lbl("A wrong lock says why, right on the plate. Later, the same idea comes back as a question.", "p", c);
+            Lbl("Stuck?", "h3", c); Lbl("H gives a hint: a question, then a nudge, then the answer. B lists what you've learned.", "p", c);
+            Lbl("Other keys", "h3", c); Lbl("L light or dark · M pause motion · Esc menu.", "p", c);
+            Btn("Back", Back, "btn-primary", El("btns", c)); FocusFirst(); return;
+        }
         Lbl("You are a new process: a program that just started on a Linux computer. The computer is drawn as a map, and every folder is a place. Every command you find is a tool that opens a new part of the map.", "p", c);
-        Lbl("Your goal", "h3", c); Lbl("Find eight commands, reach the Unit Vault and get the stuck service hungd running again. The Goal box at the top says what to do next; on Easy it shows the exact command and a yellow arrow points the way.", "p", c);
-        Lbl("Move", "h3", c); Lbl("Arrow keys or WASD · click or tap where you want to go · the on-screen pad · a gamepad's stick or d-pad.", "p", c);
-        Lbl("Use things", "h3", c); Lbl("E (or A on a gamepad, or the Use button) uses what's in front of you: it reads a stone, opens a package, talks.", "p", c);
-        Lbl("Type commands", "h3", c); Lbl("Press Enter, type a command and press Enter again. Tab completes names. Up arrow repeats an earlier command. Esc goes back to walking.", "p", c);
-        Lbl("No keyboard?", "h3", c); Lbl("Q (or Y on a gamepad, or the Cmds button) lists the commands that make sense right now. Pick one to run it.", "p", c);
-        Lbl("Processes", "h3", c); Lbl("Runaway processes show their PID. Type kill and the PID, click the process to put its command in the prompt, or face it and press Space.", "p", c);
-        Lbl("Stuck?", "h3", c); Lbl("On Easy, \"Type it for me\" in the Goal box puts the command in the prompt; press Enter to run it. H gives a hint: a question, then a nudge, then the answer.", "p", c);
+        Lbl("What you'll learn", "h3", c); foreach (var l in Content.LearnTitle) Lbl(l, "p", c);
+        Lbl("Your goal", "h3", c); Lbl("Find nine commands, reach the Unit Vault and get the stuck service hungd running again, then fix the next failure on your own. The Goal box at the top says what to do next. On Easy it shows the whole command the first time you need it, then only its form, and a yellow arrow points the way. At the end of each region an incident gives no steps at all.", "p", c);
+        Lbl("Move", "h3", c); Lbl("Arrow keys or WASD: one press, one step (hold to keep walking) · click or tap where you want to go · the on-screen pad · a gamepad's stick or d-pad.", "p", c);
+        Lbl("Use things and run commands", "h3", c); Lbl("Stand next to something: its label shows E. Press E (or A, or tap it). A package opens; for a file, a card asks which command to run on it. You build every command from choices: first the command, then its form, then what it acts on. The command line builds up at the top of the card. sudo is a switch on the card: some commands need root, most don't.", "p", c);
+        Lbl("Anywhere", "h3", c); Lbl("E with nothing next to you, Q, or the Cmds button opens the same card. Space (or X on a gamepad) starts it with kill. Clicking a process starts a kill with its PID offered first.", "p", c);
+        Lbl("Typing (optional)", "h3", c); Lbl("If you like a keyboard: Enter opens a prompt. Tab completes, Up repeats, Esc goes back to walking. One pipe into grep works: ls | grep lamp.", "p", c);
+        Lbl("Mistakes", "h3", c); Lbl("A mistake stops the game and says why. Later, the same idea comes back as a question. Every end card lists what you missed and the right way.", "p", c);
+        Lbl("Stuck?", "h3", c); Lbl("On Easy, the first time you need a command, \"Show me\" opens the card with it chosen for you. H gives a hint: a question, then a nudge, then the answer, or only the form once you've used it.", "p", c);
         Lbl("Other keys", "h3", c); Lbl("B ability book · L light or dark · M pause motion · Esc menu.", "p", c);
+        Lbl("Gamepad", "h3", c); Lbl("Stick or d-pad moves · A uses · X builds a kill · Y opens the command card · Start opens the menu.", "p", c);
         Btn("Back", Back, "btn-primary", El("btns", c)); FocusFirst();
     }
 
     public void ShowBook()
     {
         if (screen == "dialog") return;
+        if (Beginner) { if (Quest) ShowQBook(); else ShowBBook(); return; }
+        if (InsideLinux) { ShowA1Book(); return; }
         var c = Card("book"); Lbl("Ability book", "h2", c); Lbl($"{S.learned.Count} of {Content.Abilities.Length} commands found.", "small", c);
         foreach (var a in Content.Abilities)
         {
@@ -395,10 +519,15 @@ public sealed partial class Game
     {
         if (screen == "dialog" || screen == "title") return;
         if (screen != "hint") hintStep = 0;
-        var h = NextHint(); var c = Card("hint"); Lbl("Where next?", "h2", c);
+        var h = NextHint(); var g = CurrentGoal(); var c = Card("hint"); Lbl("Where next?", "h2", c);
+        string answer = h.answer;
+        if (Beginner && answer == null) answer = "Type what the card says.";
+        if (answer == null && InsideLinux) answer = "No answer in an incident. Your book (B) has everything you've learned.";
+        if (answer == null) answer = "No answer in an incident. Your ability book (B) has every form you know.";
+        else if (g.cmd != null && !ShowsCmd(g) && Content.Patterns.TryGetValue(g.use ?? "", out var pat)) answer = "You've done this before. The form is  " + pat + "  (B, your ability book, has every form).";
         Lbl(h.q, "p", c);
         if (hintStep >= 1) Lbl("Nudge: " + h.nudge, "p", c);
-        if (hintStep >= 2) Lbl("Answer: " + h.answer, "p mono", c);
+        if (hintStep >= 2) Lbl("Answer: " + answer, "p mono", c);
         var b = El("btns", c);
         if (hintStep < 2) Btn(hintStep == 0 ? "Give me a nudge" : "Show the answer", () => { hintStep++; ShowHint(); }, null, b);
         Btn("Back", Back, "btn-primary", b); FocusFirst();
@@ -415,34 +544,42 @@ public sealed partial class Game
 
     void Facts(VisualElement c, (string text, string url)[] list = null)
     {
-        list ??= Content.Debrief; bool bazaar = list == Content.Debrief2;
+        list ??= Content.Debrief; bool bazaar = list == Content.Debrief2, a1 = list == Content.DebriefA1;
         Lbl("What you used", "h3", c);
         foreach (var (t, url) in list) { var f = El("fact", c); Lbl("• " + t, "p", f); }
-        var link = bazaar ? list[1].url : list[2].url;
+        var link = bazaar ? list[1].url : a1 ? list[0].url : list[2].url;
         var qr = El("qrrow", c); qr.Add(QrImage(link, 132));
-        var tx = El("qrtext", qr); Lbl(bazaar ? "Scan for the RHEL 10 guide to undoing DNF transactions, or look up the man pages: man rpm, man dnf." : "Scan for the RHEL 10 guide to systemctl, or look up the man pages: man ls, man kill.", "small", tx); Lbl(link, "small", tx);
+        var tx = El("qrtext", qr); Lbl(a1 ? "Scan for how Linux decides which row of the plate counts (path_resolution), or look up man chmod." : bazaar ? "Scan for the RHEL 10 guide to undoing DNF transactions, or look up the man pages: man rpm, man dnf." : "Scan for the RHEL 10 guide to systemctl, or look up the man pages: man ls, man kill.", "small", tx); Lbl(link, "small", tx);
     }
 
     void ShowRegionDone()
     {
-        if (Flag("hydra-gone"))
+        if (Beginner) { if (Quest) ShowAreaDone(); else if (CurLevel != null) ShowLevelDone(CurLevel); return; }
+        if (InsideLinux) { A1Done(); return; }
+        bool bazaar = Flag("hydra-gone") && mapName == "bazaar" || Flag("inc2-fixed");
+        var c = Card("done"); int m = (int)(S.seconds / 60);
+        if (bazaar)
         {
-            var b = Card("done"); Lbl("The Bazaar is clean", "h2", b);
-            int mm = (int)(S.seconds / 60); Lbl($"You found {S.learned.Count} commands in {mm} min. You asked the RPM database, installed what you needed, undid what you didn't, and autoremoved the orphans.", "p", b);
-            Facts(b, Content.Debrief2);
-            Lbl("Next region: coming soon.", "p", b);
-            Btn("Keep exploring", Resume, "btn-primary", El("btns", b)); FocusFirst(); return;
+            Lbl("The Bazaar is clean", "h2", c);
+            Lbl($"You found {S.learned.Count} commands in {m} min. You asked the RPM database, installed what you needed, undid what you didn't, autoremoved the orphans and fixed lantern.service on your own.", "p", c);
         }
-        var c = Card("done"); Lbl("The Unit Vault runs again", "h2", c);
-        int m = (int)(S.seconds / 60); Lbl($"You found {S.learned.Count} commands in {m} min. hungd is active (running), and the vault's gates are yours.", "p", c);
-        Facts(c);
-        Lbl("Next region: the Package Bazaar, /usr. When you're ready: cd /usr", "p", c);
+        else
+        {
+            Lbl("The Unit Vault runs again", "h2", c);
+            Lbl($"You found {S.learned.Count} commands in {m} min. hungd is active (running), and you fixed exit.service with no steps to follow.", "p", c);
+        }
+        var check = Content.Checks[bazaar ? "history" : "status"];
+        if (!Flag("asked:" + check.id)) { checkMissKey = null; ShowCheck(check, "One last question", c); }
+        Recap(c, bazaar ? 2 : 1);
+        Facts(c, bazaar ? Content.Debrief2 : null);
+        Lbl(bazaar ? "Next region: coming soon. Next game: Command Quest." : "Next region: the Package Bazaar, /usr. When you're ready: cd /usr", "p", c);
         Btn("Keep exploring", Resume, "btn-primary", El("btns", c)); FocusFirst();
     }
 
     public void ShowNamed(string name)
     {
-        switch (name) { case "title": ShowTitle(); break; case "settings": ShowSettings(); break; case "help": ShowHelp(); break; case "book": ShowBook(); break; case "hint": ShowHint(); break; case "pause": ShowPause(); break; case "done": ShowRegionDone(); break; case "booth-end": ShowBoothEnd(150); break; case "booth-attract": ShowBoothAttract(); break; case "staff": OpenStaff(); break; case "ring": OpenRing(); break; }
+        var c0 = name.StartsWith("check:") ? name.Substring(6) : "term"; if (name.StartsWith("check:")) name = "check";
+        switch (name) { case "title": ShowTitle(); break; case "settings": ShowSettings(); break; case "help": ShowHelp(); break; case "book": ShowBook(); break; case "hint": ShowHint(); break; case "pause": ShowPause(); break; case "done": ShowRegionDone(); break; case "recap": ShowRecap("quit"); break; case "loss": ShowRecap("loss"); break; case "check": ShowCheck(Content.Checks[c0], "A second try", null); break; case "booth-end": ShowBoothEnd(150); break; case "booth-attract": ShowBoothAttract(); break; case "staff": OpenStaff(); break; case "ring": OpenRing(); break; }
     }
 
     // ---------- booth ----------
@@ -464,7 +601,7 @@ public sealed partial class Game
         ClearWorld(); LoadMap("overworld"); hero = spawn; PlaceHero(true);
         ResetOverlays(); screen = "booth-attract"; var c = Card("booth-attract");
         Lbl("Userland", "h1", c);
-        Lbl("Explore a Linux system. Real commands are your items.", "p", c);
+        Lbl(Beginner ? "Learn Linux from your very first command. No experience needed." : InsideLinux ? "Walk inside a Linux system and learn who can use a file. Nothing to type." : "Explore a Linux system. Real commands are your items.", "p", c);
         Lbl("Press any key, tap Play, or press A. About 3 minutes.", "p bold", c);
         Btn("Play", BoothStart, "btn-primary", El("btns", c));
         Board(c);
@@ -477,13 +614,16 @@ public sealed partial class Game
     {
         initials = ""; var c = Card("booth-end");
         Lbl("Route complete!", "h2", c); Lbl("Your time: " + Fmt(t), "p bold", c);
-        Lbl("You read a file, stopped runaway processes, found a hidden path with ls -a and stopped every forkling.", "p", c);
+        Lbl(Beginner ? "You ran your first Linux commands: whoami, pwd, ls, cd, cat, less and head." : InsideLinux ? "You read lock plates, opened the smallest lock that works and fixed a teammate's script." : "You read a file, stopped runaway processes, found a hidden path with ls -a and stopped every forkling.", "p", c);
+        var bq = S.flags.Where(f => f.StartsWith("due:")).Select(f => f.Substring(4).Split('=')[0]).Select(k => Content.Misses.TryGetValue(k, out var mm) ? mm.check : null).FirstOrDefault(x => x != null) ?? (Beginner ? (Quest ? "lv-pwd-what" : "lv-less-quit") : InsideLinux ? "plate" : "fork");
         Lbl("Your initials for today's top 10:", "p", c);
         var slots = El("initials", c); for (int i = 0; i < 3; i++) Lbl("_", "slot", slots).name = "slot" + i;
         var keys = El("btns", c);
         foreach (var ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ") { var cc = ch; Btn(cc.ToString(), () => AddInitial(cc), "btn-small", keys).style.minWidth = 44; }
         var act = El("btns", c); Btn("Delete", () => { if (initials.Length > 0) initials = initials[..^1]; DrawInitials(); }, null, act); Btn("Save my time", () => SubmitInitials(initials), "btn-primary", act); Btn("Skip", ShowBoothAttract, null, act);
-        Facts(c);
+        checkMissKey = S.flags.Where(f => f.StartsWith("due:")).Select(f => f.Substring(4).Split('=')[0]).FirstOrDefault(); ShowCheck(Content.Checks[bq], "One question", c);
+        Recap(c, 1);
+        if (!Beginner) Facts(c, InsideLinux ? Content.DebriefA1 : null);
         endTime = t; screenWrap.focusable = true;
         screenWrap.RegisterCallback<KeyDownEvent>(OnInitialKey);
         FocusFirst();

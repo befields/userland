@@ -21,54 +21,46 @@
 
 ## What it is
 
-You are a freshly started process in someone's home directory. Commands are your tools: each one you find opens new ground. `cat` reads the stones, `kill` stops runaway processes, `ls -a` shows the hidden path, `chmod +x` makes a bridge script run, and `cd` takes you back to places you've been.
+**Learn Linux from your very first command.** For people who have never used a terminal. You walk freely around a 3D home folder; there is no terminal on screen. The game follows the order beginner courses teach commands (see [`docs/beginner-ladder.md`](docs/beginner-ladder.md)). Area 1 is ready; more areas are planned.
 
-The first dungeon is the Unit Vault (systemd): start units in the right order, read the journal, and calm the hung daemon at the bottom. Then the Package Bazaar (`/usr`) opens: ask the RPM database what is installed with `rpm`, then find, install, undo and clean up packages with `dnf`, until `dnf autoremove` clears the hydra of orphaned libraries. See [`docs/region-2-bazaar.md`](docs/region-2-bazaar.md).
+**Area 1: home.** Glowing **shrines** each teach one command and add it to your **Command Book**: `whoami`, `pwd`, `ls` and `cd`. **Obstacles** around the house (a gatekeeper, a lost ghost, a sealed crate) don't tell you the command: they ask a question ("Who are you?", "Where are we?", "What's inside?"), and you answer with a command you learned somewhere else. Each answer breaks one of three **seals** on the garden gate; with all three broken, `cd garden` opens it. In the garden, **the Glitch** asks three questions in a row. Beat it and an area card sums up what you can now do, with the real commands' man pages.
 
-Adventure · Linux, RHEL · 20+ minutes · 1 player · keyboard, mouse, touch or gamepad.
+| Area | You learn | Commands |
+| --- | --- | --- |
+| 1. Home | Who and where you are, what's in a folder, moving between folders | `whoami`, `pwd`, `ls`, `cd` |
+
+Adventure · Linux · about 10 minutes for area 1 · 1 player · keyboard (mouse, touch and gamepad for the rest).
 
 ## What you'll learn
 
-- Shell basics: reading files with `cat`, listing hidden files with `ls -a`, moving around with `cd`
-- Processes and signals: `kill`, TERM and KILL
-- Permissions: `chmod +x` to make a script run
-- systemd units: starting them in the right order and reading the journal
-- Packages: `rpm -q` and `rpm -qf`, then `dnf search`, `install`, `history`, `undo`, `provides` and `autoremove`
+When you walk into a shrine or an obstacle, a box pops up with everything in it: what it asks (or teaches), a prompt to type at, and the output. A wrong answer says what the command you typed actually does and nudges you; from the second miss it points to the Command Book. Esc closes the box and you walk on. The top line always says the goal and how far along you are (seals 2 of 3, commands 3 of 4).
 
-Every Linux and RHEL fact the game teaches is checked against docs.redhat.com or the man pages; see [`docs/facts.md`](docs/facts.md). The ability book links each command to its source.
+Every command and claim is checked against its man page; see [`docs/facts.md`](docs/facts.md).
+
+The lock-plate area (who can use a file), the old Unit Vault and the Package Bazaar become later areas. Their code is still here, walled off.
 
 ## How to play
 
 Open `userland.html` in Chrome, Edge or Firefox. It's one offline file: no network, no install.
 
-**Your goal:** find the eight commands, reach the Unit Vault and get the stuck service, hungd, running again. Then clean up the Package Bazaar with `rpm` and `dnf`. A new game opens with a short welcome that says so. After that, the **Goal box** at the top always shows what to do next. A yellow marker shows where to go, and an arrow at the edge of the screen points the way when the spot is off screen. Each command you find comes with a short lesson: what the command does, then how to try it here.
-
-**Easy** (the default) puts the exact command in the Goal box, and its **Type it for me** button fills it into the prompt. Runaway programs only bump you, and they move slower. **Expert** (Settings → Difficulty) shows only the goal, and runaways cost memory. You can also click or tap where you want to walk, and click a runaway to put its `kill` command in the prompt.
+**Your goal:** break the three seals on the garden gate, then beat the Glitch in the garden.
 
 | Key | Does |
 | --- | --- |
-| Arrows / WASD | Move |
-| E | Use what you face (read, open, talk) |
-| Space | Throw TERM (after you find `kill`) |
-| Enter or / | Type a command; Tab completes, Up recalls |
-| Q or Tab | The commands that fit here |
-| B | Your ability book (what each command does, with its doc link) |
-| H | A hint: a question, then a nudge, then the answer |
-| L | Light or dark |
-| M | Pause motion |
-| Esc | Menu |
-
-| Input | How |
-| --- | --- |
-| Mouse | Click or tap where you want to walk; click a runaway to put its `kill` command in the prompt |
-| Touch | An on-screen pad |
-| Gamepad | A uses, X throws, Y opens the command list, Start opens the menu |
+| Arrows or WASD | Walk (also: click a spot, the on-screen pad, a gamepad) |
+| Walk into something, or E | Use it: a shrine, an obstacle, the gate |
+| In the box: Enter | Run what you typed |
+| In the box: Esc | Close it and walk on |
+| In the box: Up, Tab | The last command; complete a name |
+| B | Command Book |
+| ? | Where to go next |
+| Esc, while walking | Menu |
 
 Three save slots.
 
 ### Booth mode
 
-`userland.html?booth` (or the **Userland Booth** launcher) runs a 3-minute route for events: an attract screen, then cat, kill, ls -a and the forking copies, then an end card with today's top 10. It goes back to the attract screen after a minute without input and saves no games. **Ctrl+Alt+S** opens the staff menu (reset the board, set a 4-digit PIN, leave booth mode).
+`userland.html?booth` (or the **Userland Booth** launcher) runs a 3-minute route for events: an attract screen, then area 1, then an end card with one question about what you played, a short recap and today's top 10. It goes back to the attract screen after a minute without input and saves no games. **Ctrl+Alt+S** opens the staff menu (reset the board, set a 4-digit PIN, leave booth mode).
 
 ## Screenshots
 
@@ -106,21 +98,22 @@ node tools/build.mjs --linux    # also the native Linux build in build/linux/
 ## Test
 
 ```bash
-node tests/run-all.cjs           # every group (10), one at a time
-node tests/run-all.cjs world ui  # some groups
+node tests/run-all.cjs           # every group (8), one at a time
+node tests/run-all.cjs levels ui # some groups
 ```
 
 | Group | Checks |
 | --- | --- |
-| `world` | The whole first region and the Unit Vault, start to finish, through the commands a player types |
-| `guide` | A new player who does only what the Goal box says finishes both regions; the welcome, lessons, click to kill, click to walk, Easy and Expert |
-| `bazaar` | The Package Bazaar start to finish through typed commands: rpm -q, rpm -qf, dnf search, install (with its dependency), history and undo, provides, kill splitting an orphan, autoremove, the done card and saves |
-| `booth` | Attract screen, the booth route to the end card, initials and the top 10, idle reset, the staff PIN |
-| `ui` | Keys, prompt (Tab, history), command list, hint, book, menu, theme and motion that persist, reduced motion, saves across reloads |
-| `controls` | Every button on every screen clicked with the mouse (title, settings, menu, hint, book, the pad, dialogs, the command list, save and start over, booth end, staff and PIN), Esc on every screen, and the music and sound effects measured at the speakers |
-| `gamepad` | Stick, d-pad, A, B, X, Y and Start on a standard gamepad, plus Space and Tab |
+| `levels` | Area 1 the way a newcomer plays it, with real keys: the welcome, the goal line, walking, bumping into an obstacle before learning its command, wrong answers and a typo, Esc back to walking, each shrine teaching its command, the three seals, the gate (misspelt, then `cd garden`), the Glitch's three rounds, the area card and its man-page links, the Command Book, then Esc for the menu |
+| `area1` (by name only) | The lock-plate area start to finish: the welcome, no command or typing buttons, README by keyboard, root's chest, door.sh (wrong locks say why; your run lock opens it, with `chmod u+x`), the incident with no steps, its clues, deploy.sh's cause and the group's run lock, the gate's row question, the end card and its question, the comeback question, the book; tap to use; everyone's run lock as a mistake that comes back |
+| `booth` | Attract screen, the booth route (area 1) to the end card and its question, initials and the top 10, idle reset, the staff PIN |
+| `ui` | Keys in the pop-up box (letters type and never trigger game keys, Enter runs, Tab completes, Up recalls, the arrows walk while it is closed, Esc goes back to walking then opens the menu, and the key that closes a screen never reaches the box), clicking a file, hint, book, menu, theme and motion that persist, reduced motion, saves across reloads |
+| `controls` | Every button on every screen clicked with the mouse (title, settings, menu, hint, book, the pad, a shrine's box and its buttons, the Command Book, the area card, save (through the end card) and start over, booth end, staff and PIN), Esc on every screen, and the music and sound effects measured at the speakers |
+| `gamepad` | Stick, d-pad, A, B, Start on a standard gamepad; A opens a shrine's box, typing a command, B and Esc |
 | `offline` | The CSP, no network, file size, and the QR codes against the reference encoder |
-| `sizes-dark`, `sizes-light` | 8 screen sizes from 390×844 to 2560×1440, every screen (the Bazaar's lair and done card too), with and without the pad: nothing off the edge, clipped, too small or missing a glyph |
+| `sizes-dark`, `sizes-light` | 8 screen sizes from 390×844 to 2560×1440, every screen (a shrine's box, an obstacle's question, a wrong answer, the Glitch, the Command Book, the area card, the end cards), with and without the pad: nothing off the edge, clipped, too small or missing a glyph |
+
+`world`, `guide`, `bazaar` and `area1` test the old regions and the lock plates, which area 1 walls off. They aren't in the default run: what they test is walled off until those areas are rebuilt.
 
 Screenshots go to `~/.cache/userland-build/shots` (set `USERLAND_SHOTS` for another folder) and are scaled with ImageMagick 7's `magick` (`MAGICK=convert` for ImageMagick 6). On a slow machine, `USERLAND_PRESS_MS=n` holds each key press and click for n ms, so Unity sees it even at a low frame rate: Unity reads input once a frame, and an instant press can fall between two frames. CI sets it to 150. `USERLAND_GL_ARGS` replaces the WebGL flags (SwiftShader by default); CI uses Mesa's lavapipe (`--use-angle=vulkan --enable-features=Vulkan --ignore-gpu-blocklist` with `VK_ICD_FILENAMES` pointing at lavapipe's `lvp_icd` file), several times faster than SwiftShader on a small machine.
 

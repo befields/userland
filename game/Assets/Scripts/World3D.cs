@@ -37,13 +37,16 @@ public sealed partial class Game
         bool light = IsLight;
         Color bg = light ? new Color(.80f, .87f, .92f) : new Color(.016f, .024f, .055f);
         cam.backgroundColor = bg; RenderSettings.fogColor = bg;
-        sun.color = light ? new Color(1f, .95f, .86f) : new Color(.78f, .84f, 1f); sun.intensity = light ? 1.0f : 1.15f;
+        float dim = LookDim; // the beginner levels' dark house
+        if (dim < 1f) { bg = Color.Lerp(new Color(.02f, .025f, .05f), bg, dim); cam.backgroundColor = bg; RenderSettings.fogColor = bg; }
+        sun.color = light ? new Color(1f, .95f, .86f) : new Color(.78f, .84f, 1f); sun.intensity = (light ? 1.0f : 1.15f) * dim;
         sun.transform.rotation = Quaternion.Euler(54f, -32f, 0f);
-        rim.color = light ? new Color(.6f, .72f, 1f) : new Color(.55f, .35f, 1f); rim.intensity = light ? .25f : .45f;
+        rim.color = light ? new Color(.6f, .72f, 1f) : new Color(.55f, .35f, 1f); rim.intensity = (light ? .25f : .45f) * Mathf.Lerp(.5f, 1f, dim);
         rim.transform.rotation = Quaternion.Euler(28f, 150f, 0f);
-        RenderSettings.ambientSkyColor = light ? new Color(.46f, .52f, .62f) : new Color(.22f, .26f, .4f);
-        RenderSettings.ambientEquatorColor = light ? new Color(.42f, .41f, .4f) : new Color(.14f, .11f, .2f);
-        RenderSettings.ambientGroundColor = light ? new Color(.24f, .23f, .22f) : new Color(.05f, .05f, .08f);
+        float amb = Mathf.Lerp(.3f, 1f, dim);
+        RenderSettings.ambientSkyColor = (light ? new Color(.46f, .52f, .62f) : new Color(.22f, .26f, .4f)) * amb;
+        RenderSettings.ambientEquatorColor = (light ? new Color(.42f, .41f, .4f) : new Color(.14f, .11f, .2f)) * amb;
+        RenderSettings.ambientGroundColor = (light ? new Color(.24f, .23f, .22f) : new Color(.05f, .05f, .08f)) * amb;
         fx.threshold = light ? 1.9f : 1.25f; fx.intensity = light ? .16f : .34f; fx.vignette = light ? .18f : .38f; fx.saturation = light ? 1.1f : 1.12f; fx.exposure = light ? .95f : 1f; fx.contrast = light ? 1.08f : 1.05f;
         Mats.light = light;
     }
@@ -491,6 +494,7 @@ public sealed partial class Game
     void BuildThing(Thing t)
     {
         if (t.vis) Destroy(t.vis.gameObject); t.vis = NewVis(t.go.transform); var v = t.vis; var P = Art.P;
+        if (BuildQThing(t, v)) return;
         switch (t.kind)
         {
             case "stone": case "log":

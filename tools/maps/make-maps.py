@@ -4,7 +4,7 @@ Legend: # rock, T tree, . grass, , flowers, : path, ~ water, = bridge (needs chm
 _ vault floor, X vault wall, ^ pit, L lift (needs lift.service), A-D unit gates, G arena gate.
 Markers (an object stands there): P start, R README, c cat, K kill chest, r runaway, L ls chest (overworld),
 n notes, F forkling, m chmod chest, b bridge.sh, O cron, q grep chest, l log stone, V vault hatch, s sign,
-M memory page, S systemctl chest, p port plate, J journalctl chest, f lamp.conf, w power lamp, H hungd, I impostor, E exit pad.
+M memory page, d door.sh, e deploy.sh, U the gardeners' gate, S systemctl chest, p port plate, J journalctl chest, f lamp.conf, w power lamp, H hungd, I impostor, E exit pad.
 Bazaar (rows shifted down by D=9 from the design doc) tiles: % cobbles, | market stall, * fog (until fogmaker is undone), & canal crossing (until ferry is installed),
 Q market gate (rpm -q), Z north gate (keyring). Bazaar markers: Y the clerk, c the lost crate, N dnf chest, W the hydra, o an orphan head."""
 import os, sys
@@ -55,6 +55,10 @@ for (x, y, ch) in [(36, 39, 'P'), (34, 38, 'R'), (38, 39, 'c'), (44, 36, 'K'),
                    (12, 6, 'O'), (17, 15, 'q'), (4, 3, 'V'), (6, 3, 's'), (52, 38, 'M')]: o.put(x, y, ch)
 for (x, y) in [(4, 22), (8, 24), (13, 23), (17, 22), (3, 28), (10, 26), (18, 27), (6, 31), (12, 30), (19, 32),
                (3, 34), (9, 35), (14, 34), (8, 38), (12, 37), (19, 35), (11, 41)]: o.put(x, y, 'l')
+# Inside Linux, Area 1: door.sh, deploy.sh, the teammate's message, the team board, the gardeners' gate and its plate
+for (x, y, ch) in [(46, 37, 'd'), (31, 40, 'e'), (30, 38, 's'), (33, 40, 's'), (39, 34, 's'), (36, 33, 'U'), (37, 33, 'U'), (38, 33, 'U')]: o.put(x, y, ch)
+# The beginner levels: plants.txt in the garden and secret.txt in the hidden .cache
+for (x, y, ch) in [(45, 28, 's'), (52, 37, 's')]: o.put(x, y, ch)
 o.save('overworld')
 
 # ---------- The Unit Vault: 40 x 40 ----------
