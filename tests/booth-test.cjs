@@ -8,7 +8,7 @@ const { ok, cmd, type, until, closeDialogs } = L;
   await page.keyboard.press('KeyX'); s = await until(page, (x) => x.screen === 'dialog', 'any key starts the route'); ok(s.dialogTitle === 'Booth route', 'any key starts the route with a short briefing');
   await closeDialogs(page); await cmd(page, { cmd: 'timescale', f: 2.5 });
   // the booth route is levels 1 to 3: each command typed (or @x,y: walk there), then Next; between levels, the next-level button
-  const route = [['@31,39', 'whoami', 'pwd', 'hello', 'clear', 'pwd', 'whoami'], ['ls', 'cd garden', 'pwd', 'ls', 'cd ..', 'cd garden', 'cd', 'ls -a', 'cd .cache', 'cd', 'cd .cache|ls'], ['cat README', 'cd garden', 'less plants.txt', 'head plants.txt', 'cat notes.txt|cd|cd .cache|cat secret.txt']];
+  const route = [['@31,39', 'whoami', 'pwd', 'hello', 'clear', 'pwd', 'whoami'], ['ls', 'cd garden', 'pwd', 'ls', 'cd ..', 'cd garden', 'cd', 'ls -a', 'cd .cache', 'cd', 'cd .cache|ls'], ['cat README', 'cd garden', 'less plants.txt', 'head plants.txt', 'cat notes.txt', 'cd|cd .cache|@53,38', 'cat secret.txt']];
   for (let lv = 0; lv < route.length; lv++) {
     for (const stepCmds of route[lv]) {
       for (const c of stepCmds.split('|')) { if (c[0] === '@') { const [x, y] = c.slice(1).split(',').map(Number); await cmd(page, { cmd: 'teleport', x, y }); await new Promise((r) => setTimeout(r, 300)); continue; } await type(page, c); const st = await L.state(page); if (st.screen === 'less') await page.keyboard.press('KeyQ'); await new Promise((r) => setTimeout(r, 200)); }

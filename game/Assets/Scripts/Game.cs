@@ -219,7 +219,7 @@ public sealed partial class Game : MonoBehaviour
         return c;
     }
     bool Revealed(int x, int y) => Flag("reveal:" + x + "," + y);
-    public bool GateOpen(char g) => g switch { 'A' => Flag("unit:hall"), 'C' => Flag("unit:bridge"), 'D' => Flag("unit:lamp"), 'G' => Flag("forkDone"), 'Q' => Flag("rpmq"), 'Z' => Flag("pkg:keyring"), 'U' => Beginner || Flag("area2-open"), _ => false };
+    public bool GateOpen(char g) => g switch { 'A' => Flag("unit:hall"), 'C' => Flag("unit:bridge"), 'D' => Flag("unit:lamp"), 'G' => Flag("forkDone"), 'Q' => Flag("rpmq"), 'Z' => Flag("pkg:keyring"), 'U' => Beginner ? Lvl >= 2 : Flag("area2-open"), _ => false };
     const string Gates = "ABCDGQZU";
 
     bool SolidCell(int x, int y)
@@ -295,7 +295,7 @@ public sealed partial class Game : MonoBehaviour
         float dt = Time.deltaTime;
         animT += dt * Mathf.Max(Motion, 0.0001f);
         if (Motion > 0 && animT > .45f) { animT = 0; animFrame ^= 1; }
-        AnimateWorld(dt);
+        AnimateWorld(dt); BWorldTick(dt);
         HandleGlobalKeys();
         if (screen == "play") { HandleWorldPointer(); Tick(dt); FacePending(); S.seconds += dt; }
         if (booth) BoothTick(dt);
@@ -358,7 +358,7 @@ public sealed partial class Game : MonoBehaviour
         // plate: traffic on the socket
         if (mapName == "vault") foreach (var t in things) if (t.kind == "plate" && t.t == ht && Flag("unit:lift.socket") && !Flag("unit:lift"))
                 { SetFlag("unit:lift"); SetFlag("lift-by-socket"); Redraw(); synth.Play("door"); Say("Traffic on port 9090: systemd starts lift.service for you.", "ok"); Dialog("lift.socket", "You stepped onto the port. systemd saw the traffic and started lift.service on its own: socket activation. The lift is up."); }
-        if (Flag("garden-clear") == false && mapName == "overworld" && !mobs.Any(m => m.kind == "runaway" && m.id.StartsWith("overworld")))
+        if (!Beginner && Flag("garden-clear") == false && mapName == "overworld" && !mobs.Any(m => m.kind == "runaway" && m.id.StartsWith("overworld")))
         { SetFlag("garden-clear"); RefreshThings(); synth.Play("ok"); Say("The garden is quiet. A package appeared.", "ok"); }
     }
 
@@ -804,7 +804,7 @@ public sealed partial class Game : MonoBehaviour
     }
     string testResult = "";
 
-    [Serializable] class Pub { public int lvl, lstep; public string coach, coachSaid; public string screen, map, zone, dialogTitle, dialogText, testResult, theme, version, goal, goalTitle, goalHow, promptText, goalMap, goalCmd, checkId, goalTag, goalUse, screenText, ringLine, ringTitle, ringSub; public bool sudo; public int x, y, mem, maxMem, mobsLeft, goalX, goalY; public bool booth, walking, motion, pad, ready, promptOpen, music, sfx, easy, marker, edgeArrow; public float seconds, boothT, panelScale; public List<string> learned, flags, console, mobs, labels, ring, overflow, checkOptions, cardText; public int sw, sh; }
+    [Serializable] class Pub { public int lvl, lstep, lights, mapped, notes; public bool vaultOpen; public string objective; public string coach, coachSaid; public string screen, map, zone, dialogTitle, dialogText, testResult, theme, version, goal, goalTitle, goalHow, promptText, goalMap, goalCmd, checkId, goalTag, goalUse, screenText, ringLine, ringTitle, ringSub; public bool sudo; public int x, y, mem, maxMem, mobsLeft, goalX, goalY; public bool booth, walking, motion, pad, ready, promptOpen, music, sfx, easy, marker, edgeArrow; public float seconds, boothT, panelScale; public List<string> learned, flags, console, mobs, labels, ring, overflow, checkOptions, cardText; public int sw, sh; }
     Goal pubGoal;
     void Publish()
     {
@@ -816,7 +816,7 @@ public sealed partial class Game : MonoBehaviour
             learned = S.learned, flags = S.flags, seconds = S.seconds, boothT = boothT, testResult = testResult, dialogTitle = dialogTitleText, dialogText = dialogBodyText,
             console = consoleLines.Select(l => l.text).ToList(), mobs = mobs.Select(m => $"{m.kind}:{m.pid}:{TileOf(m.pos).x},{TileOf(m.pos).y}:{(m.hidden ? "hidden" : "seen")}:{m.ppid}:{(m.parent ? "parent" : "")}").ToList(),
             mobsLeft = mobs.Count, checkId = checkNow?.id ?? "", checkOptions = checkOrder, cardText = cardTexts, goalTag = guideBuilt ? goalTag.text : "", pad = padVisible, promptOpen = promptFocused, music = cfg.music, sfx = cfg.sfx, easy = Easy, goal = goalId, goalX = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.x : -1, goalY = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.y : -1, goalMap = pubGoal?.map ?? "", goalCmd = pubGoal?.cmd ?? "", goalUse = pubGoal?.use ?? "", screenText = screen is "play" or "ring" || screenWrap == null ? "" : string.Join("\n", screenWrap.Query<Label>().ToList().Select(l => l.text)), goalTitle = guideBuilt ? goalTitle.text : "", goalHow = guideBuilt ? goalHow.text : "", marker = guideBuilt && marker.activeSelf, edgeArrow = guideBuilt && edgeArrow.resolvedStyle.display == DisplayStyle.Flex, promptText = prompt != null ? prompt.value : "", panelScale = panelScale, ring = ringItems, ringLine = ringLine?.text ?? "", ringTitle = ringTitle?.text ?? "", ringSub = ringSub?.text ?? "", sudo = bSudo, overflow = lastOverflow, sw = Screen.width, sh = Screen.height,
-            labels = labelTexts, lvl = Beginner ? Lvl : 0, lstep = LvlStep, coach = coachBox == null ? "" : coachTag.text + "|" + coachTitle.text + "|" + coachLearn.text + "|" + coachNoteLbl.text + "|" + coachHintLbl.text, coachSaid = coachSee && coachSeeLbl != null ? coachSeeLbl.text : "",
+            labels = labelTexts, lvl = Beginner ? Lvl : 0, lstep = LvlStep, lights = LightsOn, mapped = PlacesMapped, notes = NotesRead, vaultOpen = VaultOpen, objective = coachObj != null ? coachObj.text : "", coach = coachBox == null ? "" : coachTag.text + "|" + coachTitle.text + "|" + coachLearn.text + "|" + coachNoteLbl.text + "|" + coachHintLbl.text, coachSaid = coachSee && coachSeeLbl != null ? coachSeeLbl.text : "",
         };
         Platform.Publish(JsonUtility.ToJson(p));
     }

@@ -116,7 +116,7 @@ public sealed partial class Game
     void OnPromptKey(KeyDownEvent e)
     {
         if (e.character == '\n' || e.character == '\r') { e.StopImmediatePropagation(); return; } // one-line prompt: a newline must never reach the field (it swallows the next key)
-        if ((e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) && Time.frameCount <= promptFocusFrame + 1) { e.StopImmediatePropagation(); return; } // the Enter that opened the prompt
+        if ((e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) && Time.frameCount == promptFocusFrame) { e.StopImmediatePropagation(); return; } // the Enter that opened the prompt (it opens on release, so only that frame; on a slow machine a quick typist's next Enter must still run)
         if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)
         {
             if (Beginner) { var bt = prompt.value; prompt.SetValueWithoutNotify(""); if (bt.Trim() == "") { if (coachSee) CoachNext(); else { prompt.Blur(); promptFocused = false; promptCloseFrame = Time.frameCount; } } else { PwdBefore = Pwd; int e0 = errs; RunCommand(bt, false); CoachAfter(bt, e0); } e.StopImmediatePropagation(); return; }

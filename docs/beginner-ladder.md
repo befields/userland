@@ -24,9 +24,9 @@ After two or three new commands, a **challenge** asks for a result without givin
 
 | Level | You learn | Commands | In the world |
 | --- | --- | --- | --- |
-| 1. Wake up | What a terminal, a prompt and a command are; Enter runs it | `whoami`, `pwd`, `clear` | The owner of the computer has vanished; you walk your new home and the terminal tells you who and where you are |
-| 2. Explore | Folders, files, paths, home (`~`), hidden files | `ls`, `ls -a`, `cd DIR`, `cd ..`, `cd` | Places are folders: you walk into them, then `cd` jumps between them |
-| 3. Read the notes | Reading files, long files, the start of a file | `cat`, `less`, `head` | The owner's notes lead to their last, hidden file |
+| 1. Wake up | What a terminal, a prompt and a command are; Enter runs it | `whoami`, `pwd`, `clear` | The house is dark; walk to the glowing terminal, and each command turns more lights on; all on opens the garden gate |
+| 2. Explore | Folders, files, paths, home (`~`), hidden files | `ls`, `ls -a`, `cd DIR`, `cd ..`, `cd` | Fog covers unmapped places; walking or `cd`-ing in maps them; `ls -a` reveals the path to the hidden folder with the vault |
+| 3. Read the notes | Reading files, long files, the start of a file | `cat`, `less`, `head` | Three notes (one's clue is on the last line of a long file) open the vault; walk in and read the owner's file |
 | 4. Help | Every command explains itself | `man`, `--help` | A library; the answer to a riddle is in a man page |
 | 5. Make and tidy | Making, copying, moving, renaming, deleting (and that `rm` has no undo) | `mkdir`, `touch`, `echo text > file`, `cp`, `mv`, `rm` | Build a camp, sort a messy room |
 | 6. Find | Wildcards, searching inside files, counting, pipes | `*`, `grep`, `wc -l`, `sort`, `\|` | Find the one scroll that mentions the key |

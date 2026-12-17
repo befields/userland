@@ -23,7 +23,7 @@
 
 **Learn Linux from your very first command.** For people who have never used a terminal. Each level adds a few real commands on top of the last, in the order beginner courses teach them (see [`docs/beginner-ladder.md`](docs/beginner-ladder.md)). Levels 1 to 3 are ready; levels 4 to 10 are planned.
 
-**The mission:** the owner of this computer has vanished, and you're the new user. Take it over: learn to talk to it (level 1), map it, hidden folder and all (level 2), and read the notes the owner left behind (level 3).
+**The mission: get into the owner's vault.** The owner of this computer vanished and locked their last file in a vault in the back wall of a hidden folder. Level 1: the house is dark; walk to the glowing terminal, and every command you run turns more lights on (all on, and the garden gate opens). Level 2: fog covers every place you haven't mapped; walk or `cd` into each one, and find the hidden one where the vault is. Level 3: the owner's three notes open the vault; walk in and read their last file to win. A line under the mission always shows the objective and how far along you are (lights 3 of 6, places 2 of 3, notes 1 of 3).
 
 | Level | You learn | Commands |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ The lock-plate area (who can use a file) becomes level 7, and the old Unit Vault
 
 Open `userland.html` in Chrome, Edge or Firefox. It's one offline file: no network, no install.
 
-**Your goal:** finish the mission (levels 1 to 3). The card at the top always says what to do next: walk to the yellow marker, or press Enter and type the command it shows. After the card explains what happened, press Enter (or Next) to go on.
+**Your goal:** get into the vault (levels 1 to 3). The card at the top always says what to do next: walk to the yellow marker, or press Enter and type the command it shows. After the card explains what happened, press Enter (or Next) to go on.
 
 Every place in the world is a folder: walking into the garden is the same as `cd garden`, and the top bar shows where you are.
 

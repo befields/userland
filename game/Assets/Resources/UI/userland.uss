@@ -256,3 +256,4 @@ Button.lock:hover, Button.lock:focus { background-color: rgba(80, 200, 230, 0.45
 
 /* ---------- the mission line over the coach card ---------- */
 .coachmission { font-size: 13px; color: var(--accent); -unity-font-style: bold; letter-spacing: 1px; margin: 0 0 2px 0; white-space: normal; }
+.coachobj { font-size: 15px; color: var(--ink); -unity-font-style: bold; background-color: rgba(255, 210, 90, 0.16); border-radius: 6px; padding: 3px 8px; margin: 0 0 4px 0; white-space: normal; }

@@ -155,7 +155,7 @@ public sealed partial class Game
         if (a.Length < 2) { Err("cat: give it a file name. Try ls to see what's here."); return; }
         var name = a[1]; var f = FindFile(name);
         if (f.name == null) { Err("cat: " + name + ": No such file or directory"); return; }
-        if (Beginner) { Say(f.text, ""); SetFlag("read:" + f.name); return; }
+        if (Beginner) { if (BLocked(f.name)) { Err("cat: " + f.name + ": Permission denied"); return; } Say(f.text, ""); SetFlag("read:" + f.name); return; }
         var t = f.thing;
         if (capture != null) { Say(f.text, ""); if (t != null && t.kind == "log" && t.index == Content.VaultLogIndex) FoundVault(); return; }
         if (t != null && t.kind == "log") { Say(f.text, ""); if (t.index == Content.VaultLogIndex) FoundVault(); return; }

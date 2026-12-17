@@ -24,18 +24,18 @@ public sealed partial class Game
     }
     sealed class Level { public int n; public string title, intro, check; public string[] canNow; public (string text, string url)[] facts; public LStep[] steps; }
 
-    const string Mission = "Take over this computer";
+    const string Mission = "Get into the owner's vault";
     static readonly Level[] Levels =
     {
         new Level
         {
             n = 1, title = "Wake up", check = "lv-pwd-what",
-            intro = "The owner of this computer has vanished, and you're the new user. Your mission: take it over. First, learn to talk to it.\nWalk with the arrow keys or WASD. Press Enter to open the terminal and type a command; Esc goes back to walking.",
+            intro = "The owner of this computer has vanished and locked their last file in a vault. Your mission: get into the vault.\nFirst, the house is dark. Walk to the glowing terminal and bring the computer to life: every command you run turns more lights on.\nWalk with the arrow keys or WASD. Press Enter to open the terminal and type a command; Esc goes back to walking.",
             steps = new[]
             {
-                new LStep { title = "Walk to the marker", walk = true, tx = 31, ty = 39,
-                    learn = "Walk to the yellow marker with the arrow keys or WASD (or click the spot).",
-                    see = "You can move. The world is the computer: this place is your home folder." },
+                new LStep { title = "Walk to the terminal", walk = true, tx = 31, ty = 39,
+                    learn = "Walk to the glowing terminal (the yellow marker) with the arrow keys or WASD, or click it.",
+                    see = "The terminal woke up. Every command you run turns more lights on. This place is your home folder." },
                 new LStep { title = "Who am I?", at = HomeDir, type = "whoami",
                     learn = "Talk to the computer: press Enter to open the terminal at the bottom, then type whoami and press Enter.",
                     see = "Linux answered: you. That's your user name on this computer. Everyone who uses a Linux computer has a user name [B1]." },
@@ -55,7 +55,7 @@ public sealed partial class Game
                 new LStep { title = "Challenge: who are you?", at = HomeDir, ok = (g, l) => l == "whoami",
                     learn = "Now ask the computer who you are.",
                     hint1 = "It's three words run together: who am i.", hint2 = "whoami", miss = "lv-whoami",
-                    see = "Right: whoami. The computer knows you now. Level 1 done!" },
+                    see = "Right: whoami. The lights are all on, and the gate to the garden is open. Level 1 done!" },
             },
             canNow = new[] { "open the terminal (Enter), type a command and run it", "find out who you are: whoami", "find out where you are: pwd", "read \"command not found\": a misspelled or unknown command", "tidy the screen: clear" },
             facts = new (string, string)[] { ("whoami prints your user name.", "https://man7.org/linux/man-pages/man1/whoami.1.html"), ("pwd prints the folder you're in.", "https://man7.org/linux/man-pages/man1/pwd.1.html"), ("clear clears the terminal screen.", "https://man7.org/linux/man-pages/man1/clear.1.html") },
@@ -63,7 +63,7 @@ public sealed partial class Game
         new Level
         {
             n = 2, title = "Explore", check = "lv-dotdot",
-            intro = "Mission, part 2: map the computer. Every place in this world is a folder. Find them all, even the hidden one.",
+            intro = "Mission, part 2: find the vault. Fog covers every place you haven't been. Every place is a folder: walk into one (or cd into it) to map it. One place is hidden, and that's where the vault is.",
             steps = new[]
             {
                 new LStep { title = "What's here?", at = HomeDir, type = "ls",
@@ -71,7 +71,7 @@ public sealed partial class Game
                     see = "README and todo.txt are files. garden/ is a folder: here, a name ending in / is a folder. Their labels light up in the world [B5]." },
                 new LStep { title = "Walk into a folder", walk = true, zone = GardenDir, tx = 38, ty = 30,
                     learn = "garden/ is the green area to the north. Walk through the gate into it (follow the marker).",
-                    see = "You walked into the garden folder. The top bar now shows /home/you/garden." },
+                    see = "You walked into the garden folder and the fog lifted: mapped. The top bar now shows /home/you/garden." },
                 new LStep { title = "Check where you are", at = GardenDir, type = "pwd",
                     learn = "Ask the computer where you are now.",
                     see = "/home/you/garden: the garden folder is inside your home folder." },
@@ -89,10 +89,10 @@ public sealed partial class Game
                     see = "Home again. cd alone always brings you back to /home/you [B6]." },
                 new LStep { title = "Hidden things", at = HomeDir, type = "ls -a", accept = new[] { "ls --all", "ls -la", "ls -al" },
                     learn = "Names that start with a dot are hidden, and ls skips them. Add -a (all) to see everything. A dash and a letter is an option: it changes what a command does.",
-                    see = ". means this folder and .. the one above. .cache/ is a hidden folder, and a path to it just opened in the east [B8]." },
+                    see = ". means this folder and .. the one above. .cache/ is a hidden folder, and a path to it just opened in the east, toward the vault [B8]." },
                 new LStep { title = "Walk into the hidden folder", walk = true, zone = CacheDir, tx = 51, ty = 38,
                     learn = "Walk east along the new path into .cache (follow the marker).",
-                    see = "You're in /home/you/.cache. Programs keep their own things in hidden folders like this one." },
+                    see = "You're in /home/you/.cache, and there's the vault, in the back wall. It's locked. Programs keep their own things in hidden folders like this one." },
                 new LStep { title = "Challenge: home", at = CacheDir, ok = (g, l) => g.Pwd == HomeDir && (l == "cd" || l == "cd ~"),
                     learn = "Go home with the shortest command there is.",
                     hint1 = "No folder name needed.", hint2 = "cd", miss = "lv-cdhome",
@@ -100,7 +100,7 @@ public sealed partial class Game
                 new LStep { title = "Challenge: the hidden file", at = HomeDir, ok = (g, l) => g.Pwd == CacheDir && l.StartsWith("ls"),
                     learn = "There's a file in the hidden folder. Get there by typing, not walking, and list what's inside.",
                     hint1 = "Hidden folders start with a dot. cd takes you in, and ls lists what's there.", hint2 = "cd .cache, then ls", miss = "lv-hidden",
-                    see = "secret.txt is in there. You'll read it in level 3. Level 2 done!" },
+                    see = "secret.txt is the owner's file, locked in the vault. Every place is mapped. Level 2 done!" },
             },
             canNow = new[] { "list a folder: ls", "show hidden names too: ls -a", "go into a folder: cd garden", "go up one folder: cd ..", "go home from anywhere: cd" },
             facts = new (string, string)[] { ("ls lists a folder; ls -a also shows names that start with a dot.", "https://man7.org/linux/man-pages/man1/ls.1.html"), ("cd changes folder; cd with no folder goes home.", "https://man7.org/linux/man-pages/man1/bash.1.html"), (".. is the folder above the one you're in.", "https://man7.org/linux/man-pages/man7/path_resolution.7.html") },
@@ -108,40 +108,47 @@ public sealed partial class Game
         new Level
         {
             n = 3, title = "Read the notes", check = "lv-less-quit",
-            intro = "Mission, part 3: the owner left notes. Read them to find out what happened, and finish taking over the computer.",
+            intro = "Mission, part 3: open the vault. The owner left three notes; reading all three opens it. Then walk in and read their last file.",
             steps = new[]
             {
                 new LStep { title = "Read a file", at = HomeDir, type = "cat README",
-                    learn = "cat shows everything in a file. Type cat, a space, and the file's name.",
-                    see = "That's the whole README. cat is best for short files [B9]." },
+                    learn = "The owner's first note is README, here at home. cat shows everything in a file: type cat, a space, and the file's name.",
+                    see = "Note 1 of 3. The other two are in the garden. cat is best for short files [B9]." },
                 new LStep { title = "To the garden", walk = true, zone = GardenDir, tx = 44, ty = 28,
-                    learn = "The owner's other notes are in the garden. Walk there (or type cd garden).",
-                    see = "In the garden." },
+                    learn = "Walk to the garden, where the other notes are (or type cd garden).",
+                    see = "In the garden. plants.txt is the sign by the marker." },
                 new LStep { title = "A long file", at = GardenDir, type = "less plants.txt",
-                    learn = "plants.txt is long, and cat would scroll it past too fast. less shows a long file one screen at a time. Inside less: Space goes down, b goes back, q quits.",
-                    see = "q is how you leave less. You'll meet less again: manual pages open in it [B10]." },
+                    learn = "plants.txt is long; cat would scroll it past too fast. less shows a long file one screen at a time. Space goes down, b goes back, q quits. The owner's clue is on the last line.",
+                    see = "Note 2 of 3. q is how you leave less. You'll meet less again: manual pages open in it [B10]." },
                 new LStep { title = "Just the start", at = GardenDir, type = "head plants.txt",
                     learn = "head shows only the first 10 lines of a file.",
                     see = "The first 10 lines. head -n 3 plants.txt would show only 3 [B11]." },
-                new LStep { title = "Challenge: the last note", at = GardenDir, ok = (g, l) => g.Flag("read:secret.txt"),
-                    learn = "notes.txt in the garden is the owner's last message. Read it, then do what it says. No steps this time.",
-                    hint1 = "Read notes.txt with cat. It talks about a hidden folder at home.", hint2 = "cat notes.txt, then go into .cache and cat secret.txt", miss = "lv-read",
-                    see = "You found the owner's secret. Mission complete: the computer is yours!" },
+                new LStep { title = "Challenge: the last note", at = GardenDir, ok = (g, l) => g.Flag("read:notes.txt"),
+                    learn = "The clue said the last note is notes.txt, here in the garden. Read it. No command shown this time.",
+                    hint1 = "Read it the same way you read README.", hint2 = "cat notes.txt", miss = "lv-read",
+                    see = "Note 3 of 3: the vault is open! Its door glows green." },
+                new LStep { title = "Into the vault", walk = true, tx = VaultDoor.x, ty = VaultDoor.y,
+                    learn = "The vault is in the back wall of the hidden folder, .cache. Walk up to its door (follow the marker). cd .cache jumps you most of the way.",
+                    see = "You're at the door of the owner's vault." },
+                new LStep { title = "Challenge: the owner's file", at = CacheDir, ok = (g, l) => g.Flag("read:secret.txt"),
+                    learn = "The owner's last file is secret.txt, here in the vault. Read it.",
+                    hint1 = "It's a short file. Which command shows a whole short file?", hint2 = "cat secret.txt", miss = "lv-read",
+                    see = "You got into the vault and read the owner's last file. Mission complete: the computer is yours!" },
             },
-            canNow = new[] { "read a short file: cat FILE", "read a long file a page at a time: less FILE, and leave with q", "see the start of a file: head FILE", "follow a message to a hidden file on your own" },
+            canNow = new[] { "read a short file: cat FILE", "read a long file a page at a time: less FILE, and leave with q", "see the start of a file: head FILE", "follow the owner's notes into the vault on your own" },
             facts = new (string, string)[] { ("cat prints a file.", "https://man7.org/linux/man-pages/man1/cat.1.html"), ("less shows a file a screen at a time; q quits.", "https://man7.org/linux/man-pages/man1/less.1.html"), ("head prints the first 10 lines.", "https://man7.org/linux/man-pages/man1/head.1.html") },
         },
     };
 
     // The files of levels 1 to 3.
-    static readonly string Plants = string.Join("\n", new[] { "basil", "tomato", "mint", "carrot", "lettuce", "sunflower", "pepper", "onion", "garlic", "potato", "bean", "pea", "spinach", "radish", "pumpkin", "squash", "kale", "beet", "leek", "parsley", "thyme", "sage", "rosemary", "lavender", "chive", "dill", "fennel", "celery", "cabbage", "broccoli", "corn", "melon", "strawberry", "raspberry", "blueberry", "rhubarb", "artichoke", "okra", "ginger", "the last line" }.Select((p, i) => (i + 1).ToString().PadLeft(2) + "  " + p));
+    static readonly string Plants = string.Join("\n", new[] { "basil", "tomato", "mint", "carrot", "lettuce", "sunflower", "pepper", "onion", "garlic", "potato", "bean", "pea", "spinach", "radish", "pumpkin", "squash", "kale", "beet", "leek", "parsley", "thyme", "sage", "rosemary", "lavender", "chive", "dill", "fennel", "celery", "cabbage", "broccoli", "corn", "melon", "strawberry", "raspberry", "blueberry", "rhubarb", "artichoke", "okra", "ginger", "Clue: my last note is notes.txt, here in the garden" }.Select((p, i) => (i + 1).ToString().PadLeft(2) + "  " + p));
     static readonly Dictionary<string, string> BFiles = new()
     {
-        ["README"] = "Welcome home!\nThis is a file called README. Files hold text.\nI left notes for you in the garden. - the owner",
+        ["README"] = "Welcome home! This is note 1 of 3.\nThis is a file called README. Files hold text.\nThe other two notes are in the garden: plants.txt and notes.txt.\nRead all three and my vault opens. - the owner",
         ["todo.txt"] = "1. whoami and pwd\n2. look around with ls and cd\n3. read files with cat, less and head",
-        ["notes.txt"] = "To whoever takes over this computer:\nI hid my last file in a hidden folder at home.\nHidden names start with a dot.\nFind the file and read it.",
+        ["notes.txt"] = "Note 3 of 3. To whoever takes over this computer:\nMy vault is in the back wall of the hidden folder at home.\n(Hidden names start with a dot.) With all three notes read, it opens.\nInside is my last file, secret.txt.",
         ["plants.txt"] = Plants,
-        ["secret.txt"] = "If you're reading this, you found my hidden file.\nYou can talk to this computer, find your way around it and read its files.\nIt's yours now. Look after it.",
+        ["secret.txt"] = "If you're reading this, you got into my vault.\nYou can talk to this computer, find your way around it and read its files.\nIt's yours now. Look after it.",
     };
     static readonly Dictionary<(int, int), string> BSigns = new() { [(30, 38)] = "todo.txt", [(45, 28)] = "plants.txt", [(52, 37)] = "secret.txt" };
     // Things from other areas that a beginner level doesn't show.
@@ -155,11 +162,11 @@ public sealed partial class Game
     bool coachSee; int coachHint; string coachNote = "";
 
     // ---------- the coach card ----------
-    VisualElement coachBox, coachTypeRow, coachBtns; Label coachMission, coachTag, coachTitle, coachCount, coachLearn, coachCmd, coachThen, coachSeeLbl, coachNoteLbl, coachHintLbl; Button coachFill, coachNext, coachHintBtn; Label coachPre;
+    VisualElement coachBox, coachTypeRow, coachBtns; Label coachMission, coachObj, coachTag, coachTitle, coachCount, coachLearn, coachCmd, coachThen, coachSeeLbl, coachNoteLbl, coachHintLbl; Button coachFill, coachNext, coachHintBtn; Label coachPre;
     void BuildCoach(VisualElement parent)
     {
         coachBox = El("coach", parent);
-        coachMission = Lbl("", "coachmission", coachBox);
+        coachMission = Lbl("", "coachmission", coachBox); coachObj = Lbl("", "coachobj", coachBox);
         var head = El("coachhead", coachBox); coachTag = Lbl("LEVEL 1", "coachtag", head); coachTitle = Lbl("", "coachtitle", head); coachCount = Lbl("", "coachcount", head);
         coachLearn = Lbl("", "coachlearn", coachBox);
         coachTypeRow = El("coachtype", coachBox); coachPre = Lbl("Press Enter, then type:", "coachlbl", coachTypeRow); coachCmd = Lbl("", "coachcmd", coachTypeRow); coachThen = Lbl("then press Enter", "coachlbl", coachTypeRow);
@@ -183,6 +190,7 @@ public sealed partial class Game
         if (walkNow && screen == "play" && (s.zone != null ? Pwd == s.zone : Vector2Int.Distance(TileOf(hero + new Vector2(0, .2f)), new Vector2Int(s.tx, s.ty)) <= 1.01f)) { coachSee = true; coachNote = ""; synth.Play("ok"); SaveGame(); walkNow = false; }
         BMarker(walkNow && s.tx >= 0 && inPlay ? new Vector2Int(s.tx, s.ty) : (Vector2Int?)null);
         coachMission.text = l == null ? "MISSION COMPLETE · " + Mission : "MISSION · " + Mission + " · level " + l.n + " of " + Levels.Length;
+        coachObj.text = Objective();
         if (l == null) { coachTag.text = "DONE"; coachTitle.text = "Mission complete"; coachCount.text = ""; coachLearn.text = "The computer is yours. More levels are coming; until then, try any command you've learned."; Show(coachTypeRow, false); Show(coachBtns, false); coachSeeLbl.text = coachNoteLbl.text = coachHintLbl.text = ""; return; }
         if (s == null) return;
         coachTag.text = s.Challenge ? "CHALLENGE" : "LEVEL " + l.n; coachBox.EnableInClassList("challenge", s.Challenge);
@@ -240,6 +248,7 @@ public sealed partial class Game
     void StartLevel(int n)
     {
         SetValue("lvl", n.ToString()); SetValue("lstep", "0"); coachSee = false; coachHint = 0; coachNote = ""; SaveGame();
+        Redraw(); // the garden gate opens after level 1
         if (n <= Levels.Length) { var l = Levels[n - 1]; Resume(); if (n > 1 && Pwd != HomeDir) Travel(HomeDir); // every level starts at home
             Dialog("Level " + n + ": " + l.title, l.intro); }
         else Resume();
@@ -251,7 +260,7 @@ public sealed partial class Game
         if (booth && l.n == Levels.Length) { BoothFinish(); return; }
         var c = Card("done");
         Lbl("Level " + l.n + " complete: " + l.title, "h2", c);
-        if (l.n == Levels.Length) Lbl("Mission complete: the owner's computer is yours. You can talk to it, find your way around it and read its files.", "p learn", c);
+        if (l.n == Levels.Length) Lbl("Mission complete: you got into the owner's vault, and the computer is yours. You can talk to it, find your way around it and read its files.", "p learn", c);
         Lbl("You can now…", "h3", c); foreach (var x in l.canNow) Lbl("• " + x, "p", c);
         var check = Content.Checks[l.check];
         if (!Flag("asked:" + check.id)) { checkMissKey = null; ShowCheck(check, "One question", c); }
@@ -288,6 +297,7 @@ public sealed partial class Game
         for (int i = 1; i < a.Length; i++) { if (a[i] == "-n" && i + 1 < a.Length && int.TryParse(a[i + 1], out var k)) { n = k; i++; } else if (a[i].StartsWith("-") && int.TryParse(a[i].Substring(1), out var k2)) n = k2; else file = a[i]; }
         if (file == null) { Err("head: give it a file name, like: head plants.txt"); return; }
         var f = FindFile(file); if (f.name == null) { Err("head: cannot open '" + file + "' for reading: No such file or directory"); return; }
+        if (BLocked(f.name)) { Err("head: cannot open '" + file + "' for reading: Permission denied"); return; }
         Say(string.Join("\n", f.text.Split('\n').Take(Mathf.Max(0, n))), "");
     }
 
@@ -297,6 +307,7 @@ public sealed partial class Game
     {
         if (a.Length < 2) { Err("Missing filename (\"less --help\" for help)"); return; }
         var f = FindFile(a[1]); if (f.name == null) { Err(a[1] + ": No such file or directory"); return; }
+        if (BLocked(f.name)) { Err(a[1] + ": Permission denied"); return; }
         lessName = f.name; lessLines = f.text.Split('\n'); lessTop = 0; lessFrame = Time.frameCount;
         var c = Card("less", false); c.AddToClassList("lesscard");
         lessBody = Lbl("", "mono lessbody", c); lessStatus = Lbl("", "lessstatus", c);
@@ -370,7 +381,7 @@ public sealed partial class Game
     {
         DialogLines("Welcome to Userland", new[]
         {
-            "The owner of this computer has vanished. You're the new user, and your mission is to take it over. You'll learn Linux from the very first command; no experience needed.",
+            "The owner of this computer has vanished and locked their last file in a vault. Your mission: get into the vault. On the way you'll learn Linux from the very first command; no experience needed.",
             "Walk around with the arrow keys or WASD (or click a spot). The world is the computer: every place is a folder.",
             "To talk to the computer, press Enter: the terminal at the bottom opens and you type a command. Esc goes back to walking.",
             "The card at the top always says what to do next, and explains what happened. Ready? Level 1: Wake up.",

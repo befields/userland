@@ -84,3 +84,4 @@ Every command and claim the game teaches, checked in Chrome on 2026-12-14 (CST) 
 - In the beginner levels, `ls` adds a `/` after folder names so a newcomer can tell them apart. A real `ls` does that with `-F`; by default it shows folders in a different colour. `ls -a` likewise shows `./` and `../` for `.` and `..`.
 - The terminal knows only the commands of the levels so far; a later command (such as `kill`) says it comes in a later level, where a real shell would run it. `cd` stays inside `/home/you`.
 - `less` here is a small pager with Space, b, the arrows and q; a real `less` has many more keys and can search.
+- The owner's vault is a story device. `secret.txt` answers "Permission denied" until the owner's three notes are read: on a real system that message comes from the file's permissions (mode bits), which level 7 teaches, not from reading other files. The lights, the fog and the garden gate are game progress, not anything a real system does.

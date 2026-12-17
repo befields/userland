@@ -118,7 +118,7 @@ const esc = async (page) => { await page.keyboard.press('Escape'); await pause(3
   for (const d of '2468') await click(bp, d, { wait: 150 }); s = await click(bp, 'OK'); ok(s.screen === 'staff', 'pin pad: typing the PIN twice sets it');
   s = await click(bp, 'Back to the booth'); ok(s.screen === 'booth-attract', 'staff: Back to the booth');
   await bp.keyboard.down('Control'); await bp.keyboard.down('Alt'); await pause(150); await bp.keyboard.down('KeyS'); await pause(150); await bp.keyboard.up('KeyS'); await bp.keyboard.up('Alt'); await bp.keyboard.up('Control');
-  s = await until(bp, (q) => q.screen === 'pin', 'PIN pad after Ctrl+Alt+S', 4000); ok(s.screen === 'pin', 'Ctrl+Alt+S asks for the PIN once one is set');
+  s = await until(bp, (q) => q.screen === 'pin', 'PIN pad after Ctrl+Alt+S', 4000); ok(s.screen === 'pin', 'Ctrl+Alt+S asks for the PIN once one is set'); await pause(500); // the pad finishes opening before a person taps it
   // tap at a person's pace: each digit shows on the pad (one more dot) before the next tap
   const tapPin = async (digits) => { for (let i = 0; i < digits.length; i++) { await click(bp, digits[i], { wait: 150 }); await until(bp, (q) => ((q.screenText || '').match(/•/g) || []).length === i + 1, `PIN digit ${i + 1} shows`, 3000); } };
   await tapPin('1111'); s = await click(bp, 'OK'); ok(s.screen === 'pin' && /Wrong PIN/.test(s.screenText), 'pin pad: a wrong PIN stays on the pad and says so');
