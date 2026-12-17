@@ -57,6 +57,8 @@ for (x, y) in [(4, 22), (8, 24), (13, 23), (17, 22), (3, 28), (10, 26), (18, 27)
                (3, 34), (9, 35), (14, 34), (8, 38), (12, 37), (19, 35), (11, 41)]: o.put(x, y, 'l')
 # Inside Linux, Area 1: door.sh, deploy.sh, the teammate's message, the team board, the gardeners' gate and its plate
 for (x, y, ch) in [(46, 37, 'd'), (31, 40, 'e'), (30, 38, 's'), (33, 40, 's'), (39, 34, 's'), (36, 33, 'U'), (37, 33, 'U'), (38, 33, 'U')]: o.put(x, y, ch)
+# The beginner levels: plants.txt in the garden and secret.txt in the hidden .cache
+for (x, y, ch) in [(45, 28, 's'), (52, 37, 's')]: o.put(x, y, ch)
 o.save('overworld')
 
 # ---------- The Unit Vault: 40 x 40 ----------

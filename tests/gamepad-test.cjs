@@ -1,4 +1,4 @@
-// The gamepad and the remaining keys (Space uses, as E does; nothing opens a prompt). Headless Chrome has no
+// The gamepad, and the keys in the beginner levels (the keyboard types in the terminal). Headless Chrome has no
 // gamepad, so the page gets a standard-mapping pad through navigator.getGamepads, the API Unity reads.
 const L = require('./lib.cjs');
 const { ok, cmd, until } = L;
@@ -26,18 +26,12 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   await L.closeDialogs(page); await pause(200); s = await tap(9); ok(s.screen === 'menu', `gamepad: Start opens the menu (screen ${s.screen})`);
   s = await tap(1); ok(s.screen === 'play', 'gamepad: B goes back');
   s = await tap(1); ok(s.screen === 'play', 'gamepad: B in the world does nothing (no surprise menu)');
-  await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 });
-  s = await tap(0); s = await until(page, (q) => q.screen === 'ring', 'A opens the plate', 3000); ok(s.ringTitle === 'README', 'gamepad: A next to a stone opens its lock plate');
-  s = await tap(0); s = await until(page, (q) => q.screen === 'dialog', 'README', 3000); ok(s.dialogTitle === 'README', 'gamepad: A presses the focused button (Read it)');
-  const before = s.dialogText; s = await tap(0); ok(s.screen === 'play' || s.dialogText !== before, 'gamepad: A advances the dialog'); await L.closeDialogs(page);
-  await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 });
-  s = await tap(0); await until(page, (q) => q.screen === 'ring', 'plate again', 3000); s = await tap(1); ok(s.screen === 'play', 'gamepad: B closes the plate');
-  s = await tap(2); ok(s.screen === 'play', 'gamepad: X does nothing (no command builder)');
-  s = await tap(3); ok(s.screen === 'play', 'gamepad: Y does nothing (no command list)');
-  // keys not covered elsewhere
-  await page.keyboard.press('Space'); s = await until(page, (q) => q.screen === 'ring', 'Space uses', 3000); ok(s.ringTitle === 'README' && !s.promptOpen, 'keyboard: Space uses what is in front, as E does');
-  await page.keyboard.press('Escape'); await pause(300);
-  await page.keyboard.press('Tab'); await pause(300); s = await cmd(page, { cmd: 'noop' }); ok(s.screen === 'play', 'keyboard: Tab opens nothing');
-  await page.keyboard.press('Slash'); await pause(300); s = await cmd(page, { cmd: 'noop' }); ok(!s.promptOpen && s.screen === 'play', 'keyboard: / opens no prompt (nothing to type)');
+  await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 }); await pause(300);
+  s = await tap(0); ok(s.screen === 'play' && s.console.some((l) => /cat README/.test(l)), 'gamepad: A next to a file says how to read it in the terminal');
+  // keys: the terminal has the cursor, so letters type and the arrows recall commands, as in a real terminal
+  s = await L.until(page, (q) => q.promptOpen, 'the terminal has the cursor', 3000); ok(s.promptOpen, 'in play the terminal has the cursor');
+  await page.keyboard.type('whoami'); await page.keyboard.press('Enter'); await pause(400); s = await cmd(page, { cmd: 'noop' }); ok(s.console.includes('you'), 'typing whoami and Enter runs it');
+  await page.keyboard.press('ArrowUp'); await pause(300); s = await cmd(page, { cmd: 'noop' }); ok(s.promptText === 'whoami', `Up brings back the last command (${s.promptText})`);
+  await page.keyboard.press('Escape'); await pause(400); s = await cmd(page, { cmd: 'noop' }); ok(s.screen === 'menu', 'Esc opens the menu');
   L.clean(page, 'gamepad'); await b.close(); L.done();
 })().catch((e) => { console.error(e.message); process.exit(1); });

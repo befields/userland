@@ -37,6 +37,14 @@ public sealed partial class Game
     {
         if (a.Length == 0) { Err("bash: syntax error near unexpected token `|'"); return; }
         asRoot = false;
+        if (Beginner)
+        {
+            var bc = a[0];
+            if (bc.Contains('/')) { Err("bash: " + bc + ": No such file or directory"); return; }
+            if (BExec(a)) return;
+            if (!BCommands.Contains(bc)) { Err(Content.AbilityById(bc) != null || bc == "sudo" ? bc + " is a real Linux command. You'll meet it in a later level." : "bash: " + bc + ": command not found"); return; }
+            switch (bc) { case "help": Help(); return; case "pwd": Say(Pwd, "ok"); return; case "clear": consoleLines.Clear(); RedrawConsole(); return; case "cat": Cat(a); return; case "ls": Ls(a); return; case "cd": Cd(a); return; }
+        }
         if (a[0] == "sudo")
         {
             if (a.Length < 2) { Err("usage: sudo COMMAND"); return; }
@@ -99,6 +107,7 @@ public sealed partial class Game
 
     void Help()
     {
+        if (Beginner) { Say("Commands in these levels: " + string.Join(", ", BCommands), ""); return; }
         var parts = new List<string> { "help, pwd, clear, sudo COMMAND" };
         foreach (var ab in Content.Abilities) if (Has(ab.id)) parts.Add(ab.syntax);
         Dialog("help", "Commands you have:\n" + string.Join("\n", parts) + "\n\nE uses what's in front of you. Q lists the command forms you know. B opens your ability book. H gives a hint.");
@@ -108,6 +117,7 @@ public sealed partial class Game
 
     string FileText(Thing t)
     {
+        if (Beginner && BFiles.TryGetValue(t.name, out var bf)) return bf;
         if (t.kind == "log") return Content.LogLines[t.index];
         if (t.name == "bridge.sh" && Flag("bridge-x")) return Content.Clean(Content.Files["bridge.sh+x"]);
         return Content.Files.TryGetValue(t.name, out var s) ? Content.Clean(s) : "";
@@ -145,6 +155,7 @@ public sealed partial class Game
         if (a.Length < 2) { Err("cat: give it a file name. Try ls to see what's here."); return; }
         var name = a[1]; var f = FindFile(name);
         if (f.name == null) { Err("cat: " + name + ": No such file or directory"); return; }
+        if (Beginner) { Say(f.text, ""); SetFlag("read:" + f.name); return; }
         var t = f.thing;
         if (capture != null) { Say(f.text, ""); if (t != null && t.kind == "log" && t.index == Content.VaultLogIndex) FoundVault(); return; }
         if (t != null && t.kind == "log") { Say(f.text, ""); if (t.index == Content.VaultLogIndex) FoundVault(); return; }
@@ -169,6 +180,7 @@ public sealed partial class Game
         foreach (var z in Content.Zones)
         {
             if (z.path == Pwd || !z.path.StartsWith(Pwd + "/")) continue;
+            if (Beginner && !LevelDirs.Contains(z.path)) continue;
             var rest = z.path.Substring(Pwd.Length + 1); if (rest.Contains('/')) continue;
             if (rest.StartsWith(".") && !all) continue; names.Add(rest + "/");
         }
@@ -260,6 +272,7 @@ public sealed partial class Game
     void Cd(string[] a)
     {
         var raw = a.Length < 2 ? "~" : a[1]; var path = Resolve(raw);
+        if (Beginner) { if (!LevelDirs.Contains(path)) { Err("bash: cd: " + raw + ": No such file or directory" + (path.StartsWith("/") && !path.StartsWith(HomeDir) ? " here. These levels stay inside /home/you." : "")); return; } if (path == Pwd) { Say("You're already in " + path + ".", ""); return; } Travel(path); return; }
         if (path == "/etc/systemd") path = "/etc/systemd/system";
         if (!Arrivals.ContainsKey(path)) { Err("cd: " + raw + ": No such directory here"); return; }
         bool known = S.visited.Contains(path) || (path == "/etc/systemd/system" && Flag("vaultKnown")) || (path == "/usr" && Flag("inc1-fixed"));
@@ -728,6 +741,7 @@ public sealed partial class Game
     // ---------- hints: a question, a nudge, then the answer (the answer fades like the Goal box) ----------
     public (string q, string nudge, string answer) NextHint()
     {
+        if (Beginner) return BHint();
         if (InsideLinux) return A1Hint();
         if (!Has("cat")) return ("What's that glowing thing next to you?", "Walk onto it to pick it up.", "Step right onto the glowing item: that's cat.");
         if (!Flag("read:README")) return ("What does the stone next to you say?", "Stand by it and press E, or type cat.", "cat README");

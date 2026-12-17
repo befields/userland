@@ -205,7 +205,12 @@ public static class Content
 
 
     // ---------- what you'll learn: the title screen, each region's opening card, and the README ----------
-    public static string[] LearnTitle => Game.InsideLinux ? LearnA1 : LearnOld;
+    public static string[] LearnTitle => Game.Beginner ? LearnB : Game.InsideLinux ? LearnA1 : LearnOld;
+    static readonly string[] LearnB =
+    {
+        "You'll learn Linux from the very first command: who and where you are, how to look around, and how to read files.",
+        "Three levels so far, for people who have never used a terminal.",
+    };
     static readonly string[] LearnA1 =
     {
         "You'll learn who can use a file on Linux: read a file's lock plate, and open only the lock that's needed.",
@@ -273,6 +278,11 @@ public static class Content
     public sealed class Miss { public string what, right, why, check; }
     public static readonly Dictionary<string, Miss> Misses = new()
     {
+        ["lv-pwd"] = new Miss { what = "You needed the answer to find your folder.", right = "pwd", why = "pwd prints the folder you're in [B2].", check = "lv-pwd-what" },
+        ["lv-whoami"] = new Miss { what = "You needed the answer to find your user name.", right = "whoami", why = "whoami prints your user name [B1].", check = "lv-whoami" },
+        ["lv-hidden"] = new Miss { what = "You needed the answer to reach the hidden folder.", right = "cd .cache, then ls", why = "Hidden names start with a dot; ls -a shows them and cd goes in [B6, B8].", check = "lv-hidden-q" },
+        ["lv-cdhome"] = new Miss { what = "You needed the answer to go home.", right = "cd", why = "cd with no folder name goes home [B6].", check = "lv-cdhome-q" },
+        ["lv-read"] = new Miss { what = "You needed the answer to follow the message.", right = "cat notes.txt, then cd, cd .cache, cat secret.txt", why = "cat prints a file [B9]; cd moves between folders [B6].", check = "lv-read-q" },
         ["too-much"] = new Miss { what = "You opened everyone's run lock when a smaller one was enough.", right = "the owner's (u+x) or the group's (g+x) run lock", why = "It works, but now everyone can run it. Open the smallest lock that works [P4].", check = "least" },
         ["write-not-run"] = new Miss { what = "You opened a read or write lock to run a file.", right = "the run lock (x)", why = "Read lets you look inside and write lets you change it; only x lets you run it [P2, P3].", check = "x-run" },
         ["owner-row"] = new Miss { what = "You opened the group's lock on a file you own.", right = "your own row's lock (u+x)", why = "When you own a file, only the owner row counts, whatever the group row says [P1].", check = "rows" },
@@ -296,6 +306,27 @@ public static class Content
     public sealed class Check { public string id, q, block, why; public string[] options, wrongWhy; }
     public static readonly Dictionary<string, Check> Checks = new()
     {
+        ["lv-pwd-what"] = new Check { id = "lv-pwd-what", q = "What does pwd print?",
+            options = new[] { "The folder you're in", "Your user name", "The files in this folder" },
+            wrongWhy = new[] { "", "That's whoami.", "That's ls." }, why = "pwd prints the working directory: the folder you're in [B2]." },
+        ["lv-whoami"] = new Check { id = "lv-whoami", q = "Which command prints your user name?",
+            options = new[] { "whoami", "pwd", "ls" },
+            wrongWhy = new[] { "", "pwd prints the folder you're in.", "ls lists what's in a folder." }, why = "whoami prints your user name [B1]." },
+        ["lv-dotdot"] = new Check { id = "lv-dotdot", q = "You're in /home/you/garden. Where does cd .. take you?",
+            options = new[] { "/home/you", "/", "Into a folder called .." },
+            wrongWhy = new[] { "", "That's more than one folder up. .. is exactly one folder up.", ".. isn't a folder someone made: it always means the folder above." }, why = ".. is the folder above the one you're in [B7]." },
+        ["lv-hidden-q"] = new Check { id = "lv-hidden-q", q = "Which command also shows names that start with a dot?",
+            options = new[] { "ls -a", "ls", "cd ." },
+            wrongWhy = new[] { "", "A plain ls skips names that start with a dot.", "cd . stays in the folder you're in." }, why = "-a (all) shows hidden names too [B8]." },
+        ["lv-cdhome-q"] = new Check { id = "lv-cdhome-q", q = "What does cd do when you give it no folder name?",
+            options = new[] { "Takes you to your home folder", "Nothing", "Lists the folders here" },
+            wrongWhy = new[] { "", "It moves you: home, from anywhere.", "That's ls." }, why = "cd with no folder goes home [B6]." },
+        ["lv-less-quit"] = new Check { id = "lv-less-quit", q = "You're reading a long file in less. How do you leave?",
+            options = new[] { "Press q", "Press Enter", "Type exit" },
+            wrongWhy = new[] { "", "Enter moves down one line.", "less isn't the terminal: it listens for q." }, why = "q quits less [B10]." },
+        ["lv-read-q"] = new Check { id = "lv-read-q", q = "Which command shows a whole short file at once?",
+            options = new[] { "cat", "less", "head" },
+            wrongWhy = new[] { "", "less shows one screen at a time.", "head shows only the first 10 lines." }, why = "cat prints the whole file [B9]." },
         ["plate"] = new Check { id = "plate", q = "This is a script's plate. Can someone in its group change it?", block = "-rwxr-x---  you  web  build.sh",
             options = new[] { "No: the group can read and run it, not write", "Yes: the group row is rwx", "No: only the owner can even read it" },
             wrongWhy = new[] { "", "rwx is the owner's row. The group's row is r-x.", "The group row has r: the group can read it." }, why = "The rows are owner, group, everyone, three letters each [P1, P2]." },

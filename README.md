@@ -21,60 +21,48 @@
 
 ## What it is
 
-**Inside Linux.** You walk around inside a Linux system, and Linux ideas are things you can touch. Nothing is typed. The game is built one area at a time; Area 1 is ready.
+**Learn Linux from your very first command.** For people who have never used a terminal. Each level adds a few real commands on top of the last, in the order beginner courses teach them (see [`docs/beginner-ladder.md`](docs/beginner-ladder.md)). Levels 1 to 3 are ready; levels 4 to 10 are planned.
 
-**Area 1, Home: who can use a file.** Every file wears a lock plate: three rows (the owner, the file's group, everyone else) of three locks (read, write, run). Read the README, find that root's chest won't open for you, open the smallest lock that lets you run your own `door.sh`, then fix a teammate's script during an incident with no steps given, and pass the gardeners' gate by working out which row is yours. Each plate shows the real `ls -l` line, and each lock you open shows the real `chmod` command.
+| Level | You learn | Commands |
+| --- | --- | --- |
+| 1. Hello, terminal | What a terminal and a command are; who and where you are | `whoami`, `pwd`, `clear` |
+| 2. Look around | Folders, files, paths, home and hidden names | `ls`, `ls -a`, `cd DIR`, `cd ..`, `cd` |
+| 3. Read | Reading short and long files | `cat`, `less`, `head` |
 
-Area 2 (the garden: processes) is being built. The earlier command-line regions (the Unit Vault and the Package Bazaar) are still in the code but walled off; see [`docs/inside-linux-plan.md`](docs/inside-linux-plan.md).
-
-Adventure · Linux, RHEL · about 10 minutes for Area 1 · 1 player · keyboard, mouse, touch or gamepad.
+Adventure · Linux · about 10 minutes for levels 1 to 3 · 1 player · keyboard (mouse, touch and gamepad for the rest).
 
 ## What you'll learn
 
-The title screen says it in one line: who can use a file on Linux.
+Every new command is three short beats in the coach card at the top: **Learn** (what it does, in one sentence, and exactly what to type), **Try** (type it in the terminal at the bottom, or tap **Type it for me** and press Enter), **See** (what happened, explained). After a few commands, a **challenge** asks for a result without showing the command; **Hint** gives a clue, then the answer. An answer you needed comes back later as a question, and each level ends on a card with what you can now do, one question, and the real commands with their man pages.
 
-- A file has an owner and a group, and `ls -l` shows its mode, such as `-rwxr-x---`
-- Linux checks one row: the owner's if you own the file, else the group's if you're in its group, else everyone's
-- Read, write and run are separate locks; running a script needs its run lock (`chmod u+x`, `g+x`, `o+x`)
-- Open the smallest lock that works: everyone's run lock also works, and counts as a mistake
-- The area ends with an **incident**: a teammate gets Permission denied, the Goal box gives no steps, and you find out why from the clues
+Every command and claim is checked against its man page; see [`docs/facts.md`](docs/facts.md).
 
-A wrong lock or answer says why on the plate, and the same idea comes back later as a question. The end card lists what you can now do, what you missed with the right answer and why, the real commands and where they're documented.
-
-Every Linux fact the game teaches is checked against the man pages; see [`docs/facts.md`](docs/facts.md). The ability book lists each idea with its real `chmod` line.
+The lock-plate area (who can use a file) becomes level 7, and the old Unit Vault and Package Bazaar become levels 8 to 10. Their code is still here, walled off.
 
 ## How to play
 
 Open `userland.html` in Chrome, Edge or Firefox. It's one offline file: no network, no install.
 
-**Your goal:** get through Area 1, Home. A new game opens with a short welcome. After that, the **Goal box** at the top always shows what to do next, a yellow marker shows where to go, and an arrow at the edge of the screen points the way when the spot is off screen.
+**Your goal:** finish levels 1 to 3. The terminal at the bottom already has the cursor: read the card, type, press Enter. Press Enter on an empty line (or Next) to go on.
 
-**You never type.** Walk up to a stone, chest or sign and press E or Space (or tap it), and its lock plate opens. Click a shut lock (`-`) to open it, or pick an answer. Movement goes one tile per press; hold a direction to keep walking, click or tap where you want to go, or tap a thing to walk up to it and use it. The thing you'd use is labelled **E**.
-
-**Easy** (the default) and **Expert** (Settings → Difficulty) teach the same way: why on the plate, questions later, the teaching end card.
+You don't need to walk: `cd` moves you between folders and the world follows. In these levels the keyboard belongs to the terminal, as on a real machine, so the arrows bring back earlier commands. Clicking the map, the on-screen pad or a gamepad still walks.
 
 | Key | Does |
 | --- | --- |
-| Arrows / WASD | Move one tile per press (hold to keep walking) |
-| E or Space | Use the thing next to you: open its lock plate, read it, talk |
-| Enter | Press the focused button on a plate or card |
-| B | Your ability book (each idea with its real command) |
-| H | A hint: a question, then a nudge, then the answer |
-| L | Light or dark |
-| M | Pause motion |
-| Esc | Close a plate, or the menu |
+| Letters, Enter | Type a command and run it |
+| Enter on an empty line | Next step (after the card explains) |
+| Up / Down | Earlier commands |
+| Tab | Complete a file or folder name |
+| Esc | Menu |
+| In `less` | Space down a screen, b back, arrows a line, q quit |
 
-| Input | How |
-| --- | --- |
-| Mouse | Click or tap where you want to walk; click a thing to walk up to it and use it; click a lock to open it |
-| Touch | An on-screen pad |
-| Gamepad | A uses and presses the focused button, B closes, Start opens the menu |
+The **?** button gives a hint and **Book** lists what you've learned.
 
 Three save slots.
 
 ### Booth mode
 
-`userland.html?booth` (or the **Userland Booth** launcher) runs a 3-minute route for events: an attract screen, then Area 1 (README, root's chest, door.sh, the incident and the gate, with the same why messages), then an end card with one question about what you played, a short recap and today's top 10. It goes back to the attract screen after a minute without input and saves no games. **Ctrl+Alt+S** opens the staff menu (reset the board, set a 4-digit PIN, leave booth mode).
+`userland.html?booth` (or the **Userland Booth** launcher) runs a 3-minute route for events: an attract screen, then levels 1 to 3, then an end card with one question about what you played, a short recap and today's top 10. It goes back to the attract screen after a minute without input and saves no games. **Ctrl+Alt+S** opens the staff menu (reset the board, set a 4-digit PIN, leave booth mode).
 
 ## Screenshots
 
@@ -113,20 +101,21 @@ node tools/build.mjs --linux    # also the native Linux build in build/linux/
 
 ```bash
 node tests/run-all.cjs           # every group (8), one at a time
-node tests/run-all.cjs area1 ui  # some groups
+node tests/run-all.cjs levels ui # some groups
 ```
 
 | Group | Checks |
 | --- | --- |
-| `area1` | Area 1 start to finish the way a player plays it: the welcome, no command or typing buttons, README by keyboard, root's chest, door.sh (wrong locks say why; your run lock opens it, with `chmod u+x`), the incident with no steps, its clues, deploy.sh's cause and the group's run lock, the gate's row question, the end card and its question, the comeback question, the book; tap to use; everyone's run lock as a mistake that comes back |
-| `booth` | Attract screen, the booth route (Area 1) to the end card and its question, initials and the top 10, idle reset, the staff PIN |
-| `ui` | Keys (E and Space use, Enter presses, Esc closes, Enter and Q open nothing in play), the arrows never caught by the UI, hint, book, menu, theme and motion that persist, reduced motion, saves across reloads |
-| `controls` | Every button on every screen clicked with the mouse (title, settings, menu, hint, book, the pad, dialogs, a plate, the done card's question, a question card, save (through the end card) and start over, booth end, staff and PIN), Esc on every screen, and the music and sound effects measured at the speakers |
-| `gamepad` | Stick, d-pad, A (open a plate, press its button), B, Start on a standard gamepad; X, Y, Tab and / open nothing; Space uses |
+| `levels` | Levels 1 to 3 the way a newcomer plays them, with real keys: the welcome, the terminal already holding the cursor, a typo's friendly note, Type it for me, every step's explanation, challenges without commands, Hint twice and the comeback question, `less` with Space, b and q, `head`, the level cards and their man-page links, the book, a later command and `cd` outside home refused, Esc for the menu |
+| `area1` (by name only) | The lock-plate area start to finish: the welcome, no command or typing buttons, README by keyboard, root's chest, door.sh (wrong locks say why; your run lock opens it, with `chmod u+x`), the incident with no steps, its clues, deploy.sh's cause and the group's run lock, the gate's row question, the end card and its question, the comeback question, the book; tap to use; everyone's run lock as a mistake that comes back |
+| `booth` | Attract screen, the booth route (levels 1 to 3) to the end card and its question, initials and the top 10, idle reset, the staff PIN |
+| `ui` | Keys in the terminal (letters type and never trigger game keys, Enter runs, Tab completes, Up recalls, Esc opens the menu and the key that closes a screen never reaches the terminal), clicking a file, hint, book, menu, theme and motion that persist, reduced motion, saves across reloads |
+| `controls` | Every button on every screen clicked with the mouse (title, settings, menu, hint, book, the pad, the coach card's Type it for me and Next, the level card's question and next-level button, a question card, save (through the end card) and start over, booth end, staff and PIN), Esc on every screen, and the music and sound effects measured at the speakers |
+| `gamepad` | Stick, d-pad, A, B, Start on a standard gamepad; typing, Up and Esc in the terminal |
 | `offline` | The CSP, no network, file size, and the QR codes against the reference encoder |
-| `sizes-dark`, `sizes-light` | 8 screen sizes from 390×844 to 2560×1440, every screen (plates, the incident, a question card, the end cards), with and without the pad: nothing off the edge, clipped, too small or missing a glyph |
+| `sizes-dark`, `sizes-light` | 8 screen sizes from 390×844 to 2560×1440, every screen (the coach card's steps and challenge, `less`, a level card, a question card, the end cards), with and without the pad: nothing off the edge, clipped, too small or missing a glyph |
 
-`world`, `guide` and `bazaar` test the old command-line regions, which Inside Linux walls off. They aren't in the default run; `node tests/run-all.cjs world` still runs one by name.
+`world`, `guide`, `bazaar` and `area1` test the old regions and the lock plates, which the beginner levels wall off. They aren't in the default run: what they test is walled off until those levels are rebuilt.
 
 Screenshots go to `~/.cache/userland-build/shots` (set `USERLAND_SHOTS` for another folder) and are scaled with ImageMagick 7's `magick` (`MAGICK=convert` for ImageMagick 6). On a slow machine, `USERLAND_PRESS_MS=n` holds each key press and click for n ms, so Unity sees it even at a low frame rate: Unity reads input once a frame, and an instant press can fall between two frames. CI sets it to 150. `USERLAND_GL_ARGS` replaces the WebGL flags (SwiftShader by default); CI uses Mesa's lavapipe (`--use-angle=vulkan --enable-features=Vulkan --ignore-gpu-blocklist` with `VK_ICD_FILENAMES` pointing at lavapipe's `lvp_icd` file), several times faster than SwiftShader on a small machine.
 

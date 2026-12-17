@@ -1,5 +1,5 @@
 // Settings, saves, keys and controls: theme and motion persist, reduced motion is respected,
-// the keyboard, the lock-plate card, the gamepad-free pad, and save slots across reloads. Nothing is typed in Inside Linux.
+// the keyboard and the terminal in the beginner levels, the pad, and save slots across reloads.
 const L = require('./lib.cjs');
 const { ok, cmd, type, until, closeDialogs } = L;
 (async () => {
@@ -16,49 +16,33 @@ const { ok, cmd, type, until, closeDialogs } = L;
   const p2 = await b.newPage(); await p2.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]); await p2.setViewport({ width: 1200, height: 800 });
   await p2.evaluateOnNewDocument(() => localStorage.clear()); await p2.goto('file://' + L.FILE + '?test'); await p2.waitForFunction(() => window.userland && window.userland.ready, { timeout: 120000 });
   s = await L.state(p2); ok(!s.motion, 'prefers-reduced-motion starts with motion paused'); await p2.close();
-  // keys in play
-  await b.close(); b = await L.launch(); page = await L.open(b); await cmd(page, { cmd: 'new', n: 2 }); await new Promise((r) => setTimeout(r, 400));
-  const x0 = (await L.state(page)).x; await page.keyboard.down('ArrowLeft'); await new Promise((r) => setTimeout(r, 600)); await page.keyboard.up('ArrowLeft');
-  s = await until(page, (x) => x.x < x0, 'arrow moves', 3000); ok(s.x < x0, 'arrow keys move the hero');
-  await new Promise((r) => setTimeout(r, 500)); s = await L.state(page);
-  await page.keyboard.down('KeyD'); await new Promise((r) => setTimeout(r, 300)); await page.keyboard.up('KeyD'); ok((await until(page, (x) => x.x > s.x, 'D moves', 3000)).x > s.x, 'WASD moves the hero');
-  await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 });
-  await page.keyboard.press('KeyE'); s = await until(page, (x) => x.screen === 'ring', 'E opens the plate'); ok(s.ringTitle === 'README' && s.ring.includes('Read it'), 'E next to the stone opens its lock plate');
-  await page.keyboard.press('Escape'); await until(page, (x) => x.screen === 'play', 'plate closes'); ok(true, 'Esc closes the plate');
-  await page.keyboard.press('Space'); s = await until(page, (x) => x.screen === 'ring', 'Space uses too'); ok(s.ringTitle === 'README', 'Space uses the thing next to you too');
-  s = await L.click(page, 'Read it', { to: 'dialog' }); ok(s.dialogTitle === 'README', 'clicking Read it reads it');
-  await page.keyboard.press('Enter'); s = await until(page, (x) => x.screen === 'dialog' && x.dialogText !== s.dialogText || x.screen === 'play', 'Enter advances'); ok(true, 'Enter advances the dialog'); await closeDialogs(page);
-  await page.keyboard.press('Enter'); await new Promise((r) => setTimeout(r, 300)); s = await L.state(page); ok(!s.promptOpen && s.screen === 'play', 'Enter in play opens no prompt: nothing to type');
-  await page.keyboard.press('KeyQ'); await new Promise((r) => setTimeout(r, 300)); s = await L.state(page); ok(s.screen === 'play', 'Q opens no command list');
-  // the plate by keyboard: Tab moves between locks, Enter opens the focused one
-  await cmd(page, { cmd: 'flag', value: 'read:README,seen:keys' }); await cmd(page, { cmd: 'teleport', x: 46, y: 38 }); await cmd(page, { cmd: 'face', n: 0 }); await new Promise((r) => setTimeout(r, 300));
-  await page.keyboard.press('KeyE'); s = await until(page, (x) => x.screen === 'ring', 'door plate'); await new Promise((r) => setTimeout(r, 300));
-  await page.keyboard.press('Enter'); await new Promise((r) => setTimeout(r, 400)); s = await L.state(page); ok(s.flags.includes('door-open'), 'Enter opens the focused lock: the first shut one is your run lock');
-  await page.keyboard.press('Escape'); await new Promise((r) => setTimeout(r, 400)); await closeDialogs(page);
-  await page.keyboard.press('KeyH'); s = await until(page, (x) => x.screen === 'hint', 'hint'); ok(true, 'H opens a hint'); await page.keyboard.press('Escape'); await until(page, (x) => x.screen === 'play', 'hint closes');
-  await page.keyboard.press('KeyB'); s = await until(page, (x) => x.screen === 'book', 'book'); ok(true, 'B opens the ability book'); await page.keyboard.press('Escape'); await until(page, (x) => x.screen === 'play', 'book closes');
-  await page.keyboard.press('Escape'); s = await until(page, (x) => x.screen === 'menu', 'pause'); ok(true, 'Esc opens the pause menu'); await page.keyboard.press('Escape'); await until(page, (x) => x.screen === 'play', 'resume');
+  // keys in play: the terminal has the cursor; letters type there and never trigger the game's own keys
+  await b.close(); b = await L.launch(); page = await L.open(b); await cmd(page, { cmd: 'new', n: 2 }); await closeDialogs(page);
+  s = await until(page, (x) => x.screen === 'play' && x.promptOpen, 'terminal has the cursor', 4000); ok(true, 'in play the terminal has the cursor');
+  const th0 = s.theme; await page.keyboard.type('lmbh'); await new Promise((r) => setTimeout(r, 300)); s = await L.state(page);
+  ok(s.theme === th0 && s.screen === 'play', 'L, M, B and H type letters in the terminal instead of switching theme or opening screens');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace');
+  await page.keyboard.type('whoami'); await page.keyboard.press('Enter'); s = await until(page, (x) => x.console.includes('you'), 'whoami runs', 3000); ok(true, 'typing a command and Enter runs it');
+  await page.keyboard.type('cat REA'); await page.keyboard.press('Tab'); await new Promise((r) => setTimeout(r, 300)); await page.keyboard.press('Enter');
+  s = await until(page, (x) => x.console.some((l) => /This is a file called README/.test(l)), 'Tab completes', 3000); ok(true, 'Tab completes a file name (cat REA, Tab: cat README)');
+  await page.keyboard.press('ArrowUp'); await new Promise((r) => setTimeout(r, 300)); s = await L.state(page); ok(/cat README/.test(s.promptText) && s.y === (await L.state(page)).y, `Up brings back the last command and doesn't walk (${s.promptText})`);
+  await page.keyboard.press('Escape'); s = await until(page, (x) => x.screen === 'menu', 'Esc menu', 3000); ok(true, 'Esc in the terminal opens the menu');
+  await page.keyboard.press('Escape'); s = await until(page, (x) => x.screen === 'play', 'resume', 3000); s = await until(page, (x) => x.promptOpen, 'cursor back', 3000); ok(true, 'Esc again goes back, and the terminal gets the cursor back');
+  s = await L.click(page, '?'); ok(s.screen === 'hint', 'the ? button opens a hint'); await page.keyboard.press('Escape'); await until(page, (x) => x.screen === 'play', 'hint closes');
+  s = await L.click(page, 'Book'); ok(s.screen === 'book', 'the Book button opens what you have learned'); await page.keyboard.press('Escape'); await until(page, (x) => x.screen === 'play', 'book closes');
+  await new Promise((r) => setTimeout(r, 400)); s = await L.state(page); ok(s.screen === 'play', 'the Esc that closed the book does not reach the terminal (no menu)');
+  // a click on a file walks up to it and says how to read it
+  { const pos = await cmd(page, { cmd: 'screenpos', x: 34, y: 38 }); const [sx, sy] = pos.testResult.split(',').map(Number); await page.mouse.click(sx, sy);
+    s = await until(page, (x) => x.console.some((l) => /README is a file\. Read it in the terminal: cat README/.test(l)), 'tap a file', 8000); ok(true, 'clicking a file walks to it and says how to read it'); }
   // touch pad
   s = await cmd(page, { cmd: 'pad', value: 'on' }); ok(s.pad, 'the on-screen pad can be turned on');
   // saves across reloads
-  await cmd(page, { cmd: 'flag', value: 'read:README' }); await cmd(page, { cmd: 'screen', value: 'pause' });
+  await cmd(page, { cmd: 'coachnext' }); const st0 = (await L.state(page)).lstep; await cmd(page, { cmd: 'screen', value: 'pause' });
   await page.reload(); await page.waitForFunction(() => window.userland && window.userland.ready, { timeout: 120000 });
-  s = await cmd(page, { cmd: 'continue', n: 2 }); ok(s.flags.includes('read:README') && s.flags.includes('door-open'), 'slot 2 continues with its progress after a reload');
+  s = await cmd(page, { cmd: 'continue', n: 2 }); ok(s.flags.includes('read:README') && s.lvl === 1 && s.lstep === st0 && st0 >= 1, `slot 2 continues at the same level and step after a reload (step ${s.lstep})`);
   // the full 3D look (shadows, glow, MSAA), as on a real GPU: the map is a real mesh, and both themes rebuild it without errors
   s = await cmd(page, { cmd: 'gfx', n: 2 }); const verts = +s.testResult.split(' ')[1]; ok(verts > 5000, `the map is built as a 3D mesh at full quality (${verts} vertices)`);
   for (const th of ['light', 'dark']) { s = await cmd(page, { cmd: 'theme', value: th }); await new Promise((r) => setTimeout(r, 400)); }
   s = await cmd(page, { cmd: 'gfx', n: 0 }); ok(s.theme === 'dark', 'the 3D world switches theme at full quality');
-  // arrows keep walking after mouse use: a click on a button (or a command run from the builder) must not leave
-  // keyboard focus in the UI, where the arrows would move focus and land in the prompt (Up = command history)
-  {
-    await closeDialogs(page); await cmd(page, { cmd: 'teleport', x: 41, y: 37 }); await new Promise((r) => setTimeout(r, 300));
-    await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 }); await page.keyboard.press('KeyE'); await until(page, (x) => x.screen === 'ring', 'plate'); await L.click(page, 'Read it', { to: 'dialog' }); await closeDialogs(page); await cmd(page, { cmd: 'teleport', x: 41, y: 37 }); await new Promise((r) => setTimeout(r, 300));
-    await L.click(page, '?'); await page.keyboard.press('Escape'); await until(page, (x) => x.screen === 'play', 'hint closes');
-    const y0 = (await L.state(page)).y;
-    for (let i = 0; i < 4; i++) { await page.keyboard.press('ArrowUp'); await new Promise((r) => setTimeout(r, 250)); }
-    s = await L.state(page); ok(!s.promptOpen && s.y < y0 && s.promptText === '', `after clicking buttons, Up still walks up and never opens the prompt or recalls a command (y ${y0} -> ${s.y}, prompt "${s.promptText}" open ${s.promptOpen})`);
-    for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowDown'); await new Promise((r) => setTimeout(r, 250)); }
-    s = await L.state(page); ok(!s.promptOpen && s.y >= y0 - 1, `and Down walks back down (y ${s.y}, screen ${s.screen}, prompt ${s.promptOpen})`);
-  }
   L.clean(page, 'ui'); await b.close(); L.done();
 })().catch((e) => { console.error(e.message); process.exit(1); });

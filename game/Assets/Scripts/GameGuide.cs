@@ -142,7 +142,7 @@ public sealed partial class Game
 
     void BuildGuide(VisualElement parent)
     {
-        goalBox = El("goal", parent);
+        goalBox = El("goal", parent); if (Beginner) BuildCoach(parent);
         var head = El("goalhead", goalBox); goalTag = Lbl("GOAL", "goaltag", head); goalTitle = Lbl("", "goaltitle", head);
         goalHowRow = El("goalhowrow", goalBox); goalHow = Lbl("", "goalhow", goalHowRow);
         goalDo = Btn("Show me", () => { var g = CurrentGoal(); if (ShowsCmd(g)) ShowMeBuilder(g.cmd); }, "btn-small goaldo", goalHowRow);
@@ -155,16 +155,17 @@ public sealed partial class Game
     public void FillPrompt(string text)
     {
         if (screen != "play") return;
-        promptFocusFrame = Time.frameCount; prompt.Focus(); promptFocused = true;
+        promptFocusFrame = Time.frameCount; PromptFocusable(true); prompt.Focus(); promptFocused = true;
         prompt.SetValueWithoutNotify(text);
         // the key that opened the prompt (Space) can still deliver its character to the field a frame later: drop it
-        void Settle() { if (prompt.value != text && prompt.value.Trim() == text.Trim()) prompt.SetValueWithoutNotify(text); prompt.Focus(); prompt.SelectRange(text.Length, text.Length); }
+        void Settle() { if (prompt.value != text && prompt.value.Trim() == text.Trim()) prompt.SetValueWithoutNotify(text); PromptFocusable(true); prompt.Focus(); prompt.SelectRange(text.Length, text.Length); }
         prompt.schedule.Execute(Settle); prompt.schedule.Execute(Settle).ExecuteLater(80);
     }
 
     void UpdateGuide()
     {
         if (!guideBuilt) return;
+        if (Beginner) { goalBox.style.display = DisplayStyle.None; marker.SetActive(false); edgeArrow.style.display = DisplayStyle.None; goalId = "lvl" + Lvl + "." + LvlStep; CoachTick(); return; }
         A1Tick();
         bool inPlay = screen is "play" or "dialog" or "ring";
         var g = CurrentGoal();
@@ -248,6 +249,7 @@ public sealed partial class Game
     // ---------- welcome and lessons ----------
     void Welcome()
     {
+        if (Beginner) { BWelcome(); return; }
         if (InsideLinux)
         {
             DialogLines("Welcome to Userland", new[]
@@ -370,6 +372,7 @@ public sealed partial class Game
     // ---------- the teaching end card: win, loss or quit ----------
     void Recap(VisualElement c, int region)
     {
+        if (Beginner) { BRecap(c); Lbl(Content.NextGame, "p", c); return; }
         var can = Content.CanNow.Where(x => Flag("used:" + x.key)).Select(x => x.line).ToList();
         Lbl("You can now…", "h3", c);
         if (can.Count == 0 && InsideLinux) Lbl("• say that every file has an owner, a group and a lock plate. Next time: read the README stone.", "p", c);

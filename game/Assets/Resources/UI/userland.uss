@@ -226,3 +226,30 @@ Button.lock:hover, Button.lock:focus { background-color: rgba(80, 200, 230, 0.45
 .platekey { margin-top: 4px; white-space: normal; }
 .light .platedo { background-color: rgba(0, 110, 150, 0.08); }
 .light Button.lock { background-color: rgba(0, 110, 150, 0.12); }
+
+/* the beginner coach card */
+.coach { width: 460px; max-width: 46%; margin-top: 8px; padding: 10px 12px; border-radius: 12px; border-width: 2px; border-color: var(--accent); background-color: rgba(12, 18, 34, 0.94); }
+.coach.challenge { border-color: rgb(255, 210, 90); }
+.coachhead { flex-direction: row; align-items: center; flex-wrap: wrap; }
+.coachtag { font-size: 12px; padding: 2px 8px; border-radius: 6px; background-color: var(--accent); color: rgb(10, 20, 30); -unity-font-style: bold; margin-right: 8px; }
+.coach.challenge .coachtag { background-color: rgb(255, 210, 90); }
+.coachtitle { font-size: 19px; -unity-font-style: bold; flex-grow: 1; white-space: normal; }
+.coachcount { font-size: 12px; color: var(--muted); }
+.coachlearn { font-size: 16px; white-space: normal; margin-top: 6px; }
+.coachtype { flex-direction: row; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.coachlbl { font-size: 15px; color: var(--muted); }
+.coachcmd { font-size: 22px; margin: 0 10px; padding: 4px 12px; border-radius: 8px; background-color: rgba(0, 0, 0, 0.45); color: rgb(150, 240, 190); -unity-font-definition: resource("Fonts/RedHatMono-Bold"); }
+.coachnote { font-size: 15px; white-space: normal; margin-top: 6px; color: rgb(255, 170, 150); }
+.coachhint { font-size: 15px; white-space: normal; margin-top: 6px; color: rgb(255, 210, 90); }
+.coachsee { font-size: 16px; white-space: normal; margin-top: 8px; padding: 6px 8px; border-radius: 8px; background-color: rgba(70, 200, 130, 0.18); color: rgb(170, 245, 200); }
+.coachbtns { flex-direction: row; flex-wrap: wrap; margin-top: 8px; }
+.phone .coach, .short .coach { width: auto; max-width: 100%; }
+.light .coach { background-color: rgba(250, 252, 255, 0.96); }
+.light .coachcmd { background-color: rgba(0, 40, 60, 0.08); color: rgb(20, 110, 60); }
+.light .coachsee { background-color: rgba(30, 140, 80, 0.12); color: rgb(20, 100, 55); }
+.light .coachnote { color: rgb(170, 50, 30); }
+.light .coachhint { color: rgb(140, 95, 0); }
+.lesscard { min-width: 60%; }
+.lessbody { font-size: 17px; white-space: nowrap; padding: 10px; border-radius: 8px; background-color: rgba(0, 0, 0, 0.5); }
+.light .lessbody { background-color: rgba(0, 30, 50, 0.06); }
+.lessstatus { font-size: 14px; margin-top: 6px; -unity-font-definition: resource("Fonts/RedHatMono-Bold"); }

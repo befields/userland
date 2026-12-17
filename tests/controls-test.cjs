@@ -40,7 +40,7 @@ const esc = async (page) => { await page.keyboard.press('Escape'); await pause(3
   s = await click(page, 'New game', { to: ['play', 'dialog'] }); ok(s.screen === 'play' || s.screen === 'dialog', 'title: New game starts slot 1');
   await closeDialogs(page); ok((await heard(page)) > 0.02, 'play: music plays in the world');
   s = await click(page, '?'); ok(s.screen === 'hint', 'top bar: ? opens a hint');
-  s = await click(page, 'Back'); ok(s.screen === 'play', 'hint from play: Back returns to the game');
+  s = await click(page, 'Back'); ok(s.screen === 'play', `hint from play: Back returns to the game (${s.screen})`);
   s = await click(page, 'Book'); ok(s.screen === 'book', 'top bar: Book opens the ability book');
   s = await esc(page); ok(s.screen === 'play', 'book from play: Esc returns to the game');
   s = await click(page, 'Menu'); ok(s.screen === 'menu', 'top bar: Menu opens the pause menu');
@@ -64,30 +64,28 @@ const esc = async (page) => { await page.keyboard.press('Escape'); await pause(3
   await cmd(page, { cmd: 'teleport', x: 41, y: 37 }); await pause(200); let y0 = (await L.state(page)).y; s = await pad('#pad-up', 600); ok(s.y < y0, 'pad: holding up walks up');
   y0 = s.y; s = await pad('#pad-down', 600); ok(s.y > y0, 'pad: holding down walks down');
   await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 }); await pause(200);
-  s = await click(page, 'Use'); s = await until(page, (q) => q.screen === 'ring', 'Use opens the plate', 3000); ok(s.ringTitle === 'README', 'pad: Use opens the lock plate of the stone in front');
-  s = await click(page, 'Read it'); s = await until(page, (q) => q.screen === 'dialog', 'README', 3000); ok(s.dialogTitle === 'README', 'plate: Read it reads the stone');
-  const before = s.dialogText; s = await click(page, /^(OK|Next)$/); ok(s.screen === 'play' || s.dialogText !== before, 'dialog: the OK/Next button advances the dialog');
-  await closeDialogs(page);
-  await cmd(page, { cmd: 'flag', value: 'nothing' }); await pause(200);
-  await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 });
-  ok(!(await L.buttons(page)).some((x) => x.t === 'Cmds' || x.t === 'Type'), 'pad: no command or typing buttons (nothing to type)');
-  await click(page, 'Use'); s = await click(page, 'Close'); ok(s.screen === 'play', 'plate: Close closes it');
-  await click(page, 'Use'); s = await esc(page); ok(s.screen === 'play', 'plate: Esc closes it');
+  s = await click(page, 'Use'); ok(s.console.some((l) => /cat README/.test(l)), 'pad: Use next to a file says how to read it in the terminal');
+  ok(!(await L.buttons(page)).some((x) => x.t === 'Cmds'), 'pad: no command list (the terminal is where commands go)');
   await cmd(page, { cmd: 'pad', value: 'off' });
+  // the coach card's buttons
+  s = await click(page, 'Type it for me'); await pause(300); s = await L.state(page); ok(s.promptOpen && s.coachSaid === '', 'coach: Type it for me fills the terminal and waits for Enter');
+  await page.keyboard.press('Enter'); await pause(400); s = await L.state(page); ok(s.coachSaid !== '', 'coach: Enter runs it, and the card explains it');
+  s = await click(page, /^Next/); ok(s.coachSaid === '' && s.lstep >= 1, 'coach: Next goes to the next step');
+  await cmd(page, { cmd: 'type', text: 'help' }); s = await L.state(page); ok(s.console.some((l) => /Commands in these levels/.test(l)), 'help lists the commands of these levels');
 
   // ---- sound effects ----
   await click(page, 'Menu'); await click(page, 'Settings'); await row(3); await click(page, 'Back'); await click(page, 'Resume');
   ok((await level(page, 400)) < 0.005, 'with music off the world is quiet');
   await cmd(page, { cmd: 'face', n: 2 }); await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 });
-  const fx = level(page, 700); await page.keyboard.press('KeyE'); ok((await fx) > 0.02, 'a sound effect plays when you use something (E opens the plate with a blip)'); await esc(page);
+  await L.until(page, (q) => q.promptOpen, 'terminal', 3000); await page.keyboard.type('pwd'); const fx = level(page, 700); await page.keyboard.press('Enter'); ok((await fx) > 0.02, 'a sound effect plays when a command runs');
   await closeDialogs(page);
   await click(page, 'Menu'); await click(page, 'Settings'); await row(3); await click(page, 'Back'); await click(page, 'Resume');
 
   // ---- region done card ----
-  await cmd(page, { cmd: 'screen', value: 'done' }); s = await L.state(page); ok(s.checkId === 'plate' && s.checkOptions.length >= 3, 'done card: a question about reading a real lock plate (ls -l)');
+  await cmd(page, { cmd: 'screen', value: 'done' }); s = await L.state(page); ok(s.checkId === 'lv-pwd-what' && s.checkOptions.length >= 3, 'level card: a question about what the level taught');
   s = await click(page, s.checkOptions[0]); ok(s.screen === 'done' && s.cardText.length > 0, 'done card: clicking an answer says right or not, and why');
-  s = await click(page, 'Keep exploring'); ok(s.screen === 'play', 'done card: Keep exploring returns to the game');
-  await cmd(page, { cmd: 'screen', value: 'check:least' }); s = await L.state(page); ok(s.screen === 'check' && s.checkId === 'least', 'a check card opens');
+  s = await click(page, /^Level 2/, { to: 'dialog' }); ok(s.dialogTitle === 'Level 2: Look around', 'level card: the next level button starts it'); await closeDialogs(page);
+  await cmd(page, { cmd: 'screen', value: 'check:lv-dotdot' }); s = await L.state(page); ok(s.screen === 'check' && s.checkId === 'lv-dotdot', 'a check card opens');
   s = await click(page, s.checkOptions[0]); s = await click(page, 'Back to the game'); ok(s.screen === 'play', 'check card: answer, then Back to the game');
 
   // ---- save, title, continue, start over ----

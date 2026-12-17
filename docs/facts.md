@@ -42,6 +42,22 @@ Every command and claim the game teaches, checked in Chrome on 2026-12-14 (CST) 
 | F35 | When a parent process ends, its children keep running and PID 1 (init) adopts them. | [_exit(2)](https://man7.org/linux/man-pages/man2/_exit.2.html): "Any children of the process are inherited by init(1) (or by the nearest 'subreaper' process" |
 | F36 | `dnf install`, `dnf remove`, `dnf history undo` and `dnf autoremove` change the system and must run as root (`sudo dnf ...`); `dnf search`, `dnf provides` and `dnf history` only read. | RHEL 10: [Remove installed packages](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/administer-removing_installed_packages) and [Revert DNF transactions](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/administer-reverting_dnf_transactions) show these commands at the root prompt (`# dnf remove`, `# dnf history undo`); DNF 4's own message when run as a normal user (dnf/cli/cli.py): "This command has to be run with superuser privileges (under the root user on most systems)." |
 
+### Beginner levels 1 to 3 (checked 2026-12-16 in the man pages installed locally, the same text as man7.org)
+
+| # | What the game says | Source |
+| --- | --- | --- |
+| B1 | `whoami` prints your user name. | [whoami(1)](https://man7.org/linux/man-pages/man1/whoami.1.html): "print effective user name" |
+| B2 | `pwd` prints the folder you're in; your home folder is `/home/you`. | [pwd(1)](https://man7.org/linux/man-pages/man1/pwd.1.html): "print name of current/working directory"; [hier(7)](https://man7.org/linux/man-pages/man7/hier.7.html), `/home`: "home directories for users" |
+| B3 | A word that isn't a command gets "command not found". | [bash(1)](https://man7.org/linux/man-pages/man1/bash.1.html), COMMAND EXECUTION: when the search fails, "the shell prints an error message and returns an exit status of 127" (bash's message reads `bash: hello: command not found`) |
+| B4 | `clear` clears the screen; the Up arrow brings back the last command. | [clear(1)](https://man7.org/linux/man-pages/man1/clear.1.html): "clear the terminal screen"; [bash(1)](https://man7.org/linux/man-pages/man1/bash.1.html), `previous-history (C-p)`: "Fetch the previous command from the history list", "may also be bound to the up arrow key" |
+| B5 | `ls` lists what's in a folder. | [ls(1)](https://man7.org/linux/man-pages/man1/ls.1.html): "list directory contents" |
+| B6 | `cd DIR` changes folder; `cd` with no folder goes home (`~` is home too). | [bash(1)](https://man7.org/linux/man-pages/man1/bash.1.html), `cd`: "Change the current directory to dir. if dir is not supplied, the value of the HOME shell variable is used as dir"; Tilde Expansion |
+| B7 | `..` is the folder above; `.` is this folder. | [path_resolution(7)](https://man7.org/linux/man-pages/man7/path_resolution.7.html): "every directory has the entries "." and "..", which refer to the directory itself and to its parent directory" |
+| B8 | Names starting with a dot are hidden from `ls`; `ls -a` shows them. | [ls(1)](https://man7.org/linux/man-pages/man1/ls.1.html), `-a, --all`: "do not ignore entries starting with ." |
+| B9 | `cat` prints a whole file. | [cat(1)](https://man7.org/linux/man-pages/man1/cat.1.html): "concatenate files and print on the standard output" |
+| B10 | `less` shows a file a screen at a time: Space goes forward, b goes back, q quits. | [less(1)](https://man7.org/linux/man-pages/man1/less.1.html): "SPACE ... Scroll forward N lines, default one window"; "b ... Scroll backward"; "q or Q ... Exits less." |
+| B11 | `head` prints the first 10 lines; `head -n 3` prints 3. | [head(1)](https://man7.org/linux/man-pages/man1/head.1.html): "Print the first 10 lines of each FILE"; `-n`: "print the first NUM lines instead of the first 10" |
+
 ### Inside Linux, Area 1: who can use a file (checked 2026-12-16)
 
 | # | What the game says | Source (read 2026-12-16) |
@@ -65,3 +81,6 @@ Every command and claim the game teaches, checked in Chrome on 2026-12-14 (CST) 
 - The command builder offers a short list of commands, forms and values to choose from, some of them wrong on purpose. A real shell offers no list: you type the whole line (Tab completion helps). The line the builder assembles is the real command, and you can type it instead.
 - Inside Linux draws a file's mode bits as a lock plate: three rows (owner, group, everyone) of three locks (r, w, x), and you open a lock by clicking it instead of running `chmod`. The plate shows the real `ls -l` line and the real `chmod` command for every change. `ls -l` also prints a link count, a size and a date; the plate leaves them out.
 - root bypasses permission checks on a real system (path_resolution(7)); the game never lets you act as root, so root's chest is only ever seen from your row.
+- In the beginner levels, `ls` adds a `/` after folder names so a newcomer can tell them apart. A real `ls` does that with `-F`; by default it shows folders in a different colour. `ls -a` likewise shows `./` and `../` for `.` and `..`.
+- The terminal knows only the commands of the levels so far; a later command (such as `kill`) says it comes in a later level, where a real shell would run it. `cd` stays inside `/home/you`.
+- `less` here is a small pager with Space, b, the arrows and q; a real `less` has many more keys and can search.
