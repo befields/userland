@@ -116,7 +116,7 @@ async function killAll(page, kind, what) {
   ok(s.maxMem >= 5, 'hungd gives a memory page');
   // the incident: exit.service fails, and the Goal box gives no steps
   await closeDialogs(page); s = await until(page, (q) => q.goal === 'incident1' && q.screen === 'play', 'the incident', 5000).catch(() => L.state(page));
-  ok(s.goal === 'incident1' && s.goalTag === 'INCIDENT' && !s.goalCmd && !s.marker && !(await L.buttons(page)).some((x) => x.t === 'Type it for me'), `an incident follows: no command, no marker, no Type it (${s.screen} ${s.goal} ${s.goalTag} cmd "${s.goalCmd}" marker ${s.marker})`);
+  ok(s.goal === 'incident1' && s.goalTag === 'INCIDENT' && !s.goalCmd && !s.marker && !(await L.buttons(page)).some((x) => x.t === 'Show me'), `an incident follows: no command, no marker, no Show me (${s.screen} ${s.goal} ${s.goalTag} cmd "${s.goalCmd}" marker ${s.marker})`);
   s = await type(page, 'systemctl status exit'); ok(s.console.some((l) => l.includes('Active: failed')) && s.console.some((l) => l.includes('Address already in use')), 'systemctl status exit: failed, and its last log lines say the port is taken');
   const port = s.flags.find((f) => f.startsWith('inc1:port=')).split('=')[1], spid = s.flags.find((f) => f.startsWith('inc1:pid=')).split('=')[1];
   s = await type(page, 'sudo ss -ltnp'); ok(s.console.some((l) => l.includes(':' + port) && l.includes('pid=' + spid)), `sudo ss -ltnp shows who holds port ${port}`);

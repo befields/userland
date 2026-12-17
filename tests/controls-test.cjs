@@ -65,7 +65,8 @@ const esc = async (page) => { await page.keyboard.press('Escape'); await pause(3
   y0 = s.y; s = await pad('#pad-down', 600); ok(s.y > y0, 'pad: holding down walks down');
   await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 }); await pause(200);
   await cmd(page, { cmd: 'learn', value: 'cat' });
-  s = await click(page, 'Use'); s = await until(page, (q) => q.screen === 'dialog', 'Use reads the stone', 3000); ok(s.dialogTitle === 'README', 'pad: Use reads the stone in front');
+  s = await click(page, 'Use'); s = await until(page, (q) => q.screen === 'ring', 'Use opens the builder', 3000); ok(s.ringTitle.includes('README'), 'pad: Use opens the builder aimed at the stone in front');
+  await click(page, 'cat'); s = await click(page, 'README'); s = await until(page, (q) => q.screen === 'dialog', 'cat README', 3000); ok(s.dialogTitle === 'README', 'builder: cat, then README, reads the stone');
   const before = s.dialogText; s = await click(page, /^(OK|Next)$/); ok(s.screen === 'play' || s.dialogText !== before, 'dialog: the OK/Next button advances the dialog');
   await closeDialogs(page);
   await cmd(page, { cmd: 'flag', value: 'nothing' }); await pause(200);
@@ -81,7 +82,7 @@ const esc = async (page) => { await page.keyboard.press('Escape'); await pause(3
   await click(page, 'Menu'); await click(page, 'Settings'); await row(3); await click(page, 'Back'); await click(page, 'Resume');
   ok((await level(page, 400)) < 0.005, 'with music off the world is quiet');
   await cmd(page, { cmd: 'face', n: 2 }); await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 });
-  const fx = level(page, 700); await page.keyboard.press('KeyE'); ok((await fx) > 0.02, 'a sound effect plays when you use something');
+  const fx = level(page, 700); await page.keyboard.press('KeyE'); ok((await fx) > 0.02, 'a sound effect plays when you use something (E opens the builder with a blip)'); await esc(page);
   await closeDialogs(page);
   await click(page, 'Menu'); await click(page, 'Settings'); await row(3); await click(page, 'Back'); await click(page, 'Resume');
 

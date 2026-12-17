@@ -1,5 +1,5 @@
 // The guide: what to do next and why. One list of goals drives the Goal box at the top, the yellow marker on the
-// map (or the arrow at the screen's edge when the target is off screen), the "Type it for me" button, the lessons
+// map (or the arrow at the screen's edge when the target is off screen), the "Show me" button, the lessons
 // shown when you find a command, and the welcome on a new game. Easy mode (the default) shows the exact command
 // for every goal; Expert shows only the goal and leaves the rest to the hint (H).
 using System.Collections.Generic;
@@ -18,7 +18,7 @@ public sealed partial class Game
 {
     public bool Easy => booth || cfg.difficulty != "expert";
 
-    // where: what to do in words; cmd: the exact command, shown (with "Type it for me") only the first time its form
+    // where: what to do in words; cmd: the exact command, shown (with "Show me") only the first time its form
     // (use) is needed; after that the Goal box shows only the form, from Content.Patterns.
     static Goal G(string id, string title, string where, string cmd = null, string use = null, string why = null, string map = "overworld", int x = -1, int y = -1)
         => new Goal { id = id, title = title, where = where, cmd = cmd, use = use, why = why, map = map, target = new Vector2Int(x, y), hasTarget = x >= 0 };
@@ -30,14 +30,14 @@ public sealed partial class Game
     public Goal CurrentGoal()
     {
         if (!Has("cat")) return G("get-cat", "Pick up your first command", "Walk onto the glowing item just to your right.", null, null,
-            "In Linux you do things by typing commands. Here, every command you find is a tool that opens a new part of the map.", x: 38, y: 39);
-        if (!Flag("read:README")) return G("read-readme", "Read the stone", "Stand next to the stone. (E does the same.)", "cat README", "cat",
+            "In Linux you do things with commands. Here, every command you find is a tool that opens a new part of the map.", x: 38, y: 39);
+        if (!Flag("read:README")) return G("read-readme", "Read the stone", "Stand next to the stone and press E (or tap it). Pick cat, then README.", "cat README", "cat",
             "cat shows what is inside a file. Files are drawn as stones and scrolls.", x: 34, y: 38);
         if (!Has("kill")) return G("get-kill", "Find a way to stop runaway programs", "Walk to the box in the clearing to the east and press E to open it.", null, null, null, x: 44, y: 36);
         if (!Flag("garden-clear"))
         {
             var r = NearestMob("runaway");
-            return G("clear-garden", "Stop the runaway programs in the garden", "Go north into the garden. Each runaway shows its number, its PID. Space opens the prompt with kill typed.",
+            return G("clear-garden", "Stop the runaway programs in the garden", "Go north into the garden. Each runaway shows its number, its PID. Tap one, or press Space, to build a kill.",
                 r != null ? "kill " + r.pid : null, "kill", "A running program is a process, and every process has a number, its PID. kill asks a process to stop.",
                 x: r != null ? TileOf(r.pos).x : 39, y: r != null ? TileOf(r.pos).y : 28);
         }
@@ -131,7 +131,7 @@ public sealed partial class Game
     {
         if (!Easy) return g.incident ? g.where : "Stuck? Press H for a hint.";
         if (g.incident || g.cmd == null) return g.where;
-        if (ShowsCmd(g)) return g.where + "  Type  " + g.cmd;
+        if (ShowsCmd(g)) return g.where + "  Run  " + g.cmd;
         return g.where + "  You've done this before:  " + (Content.Patterns.TryGetValue(g.use, out var p) ? p : g.cmd.Split(' ')[0] + " ...");
     }
 
@@ -144,8 +144,8 @@ public sealed partial class Game
         goalBox = El("goal", parent);
         var head = El("goalhead", goalBox); goalTag = Lbl("GOAL", "goaltag", head); goalTitle = Lbl("", "goaltitle", head);
         goalHowRow = El("goalhowrow", goalBox); goalHow = Lbl("", "goalhow", goalHowRow);
-        goalDo = Btn("Type it for me", () => { var g = CurrentGoal(); if (ShowsCmd(g)) FillPrompt(g.cmd); }, "btn-small goaldo", goalHowRow);
-        goalDo.tooltip = "Puts the command in the prompt. Press Enter to run it.";
+        goalDo = Btn("Show me", () => { var g = CurrentGoal(); if (ShowsCmd(g)) ShowMeBuilder(g.cmd); }, "btn-small goaldo", goalHowRow);
+        goalDo.tooltip = "Opens the command builder with this command chosen for you, this once.";
         edgeArrow = El("edgearrow", hudLayer); edgeArrow.pickingMode = PickingMode.Ignore; edgeArrow.style.backgroundImage = new StyleBackground(Arrow(0));
         marker = new GameObject("GoalMarker"); BuildMarker();
         guideBuilt = true;
@@ -225,12 +225,14 @@ public sealed partial class Game
         var m = mobs.Where(x => !x.hidden && x.kind != "impostor-hidden").OrderBy(x => Vector2.Distance(x.pos + new Vector2(0, .25f), wm)).FirstOrDefault();
         if (m != null && Vector2.Distance(m.pos + new Vector2(0, .25f), wm) < .9f && Has("kill"))
         {
-            FillPrompt("kill " + m.pid);
-            if (Easy && !Flag("tip-click-kill")) { SetFlag("tip-click-kill"); Say("Clicking a process puts its kill command in the prompt. Press Enter to run it.", "ok"); }
+            OpenBuilder("kill", null, m.pid); // you still pick the form; its PID is offered first
             return;
         }
         var t = TileOf(w);
-        if (!SolidCell(t.x, t.y)) WalkTo(t.x, t.y); // next to a solid object, facing it
+        // tap a thing you can use: walk next to it and use it; tap the ground: walk there
+        var th = things.FirstOrDefault(x => !x.hidden && x.t == t && Usable.Contains(x.kind));
+        if (th != null) { if (Mathf.Abs(th.t.x - TileOf(hero + new Vector2(0, .2f)).x) + Mathf.Abs(th.t.y - TileOf(hero + new Vector2(0, .2f)).y) <= 1) { pendingFace = th.t; FacePending(); Act(); } else if (WalkTo(t.x, t.y)) { stepWalk = false; pendingAct = true; } return; }
+        if (!SolidCell(t.x, t.y) && WalkTo(t.x, t.y)) { stepWalk = false; pendingAct = false; }
     }
     Vector2Int? pendingFace;
     void FacePending()
@@ -238,6 +240,7 @@ public sealed partial class Game
         if (pendingFace == null || walking) return;
         var d = pendingFace.Value - TileOf(hero + new Vector2(0, .2f)); pendingFace = null;
         facing = d.y < 0 ? 0 : d.y > 0 ? 1 : d.x < 0 ? 2 : 3; PlaceHero();
+        if (pendingAct) { pendingAct = false; if (screen == "play") Act(); }
     }
 
     // ---------- welcome and lessons ----------
@@ -246,10 +249,10 @@ public sealed partial class Game
         DialogLines("Welcome to Userland", new[]
         {
             "You are a brand-new process: a program that has just started running on a Linux computer. The computer is drawn as a map, and every folder is a place you can walk to.",
-            "In Linux, people get things done by typing commands. Here, every command you find is a tool, and each tool opens a new part of the map. You have none yet.",
+            "In Linux, people get things done with commands. Here, every command you find is a tool, and each tool opens a new part of the map. You have none yet.",
             "Your goal: find nine commands, reach the Unit Vault and get the stuck service, hungd, running again, then fix the next failure on your own. Then the Package Bazaar opens.",
             "Here at home you'll learn to:\n• " + string.Join("\n• ", Content.Objectives[0].lines),
-            "The Goal box at the top says what to do next. The first time you need a command it shows the whole command; after that, only its form, so you remember it yourself.\nMove with the arrow keys or WASD, or click where you want to go. E uses what is in front of you. Enter types a command. Runaways can't hurt you on Easy.",
+            "The Goal box at the top says what to do next. The first time you need a command it shows the whole command; after that, only its form, so you remember it yourself.\nMove with the arrow keys or WASD (one press, one step), or click where you want to go. Things you can use show E when you stand next to them. You never have to type: E opens a card where you build the command from choices. Runaways can't hurt you on Easy.",
         });
     }
 
@@ -259,7 +262,7 @@ public sealed partial class Game
         var a = Content.Abilities.FirstOrDefault(x => x.name == ability);
         var pages = new List<string> { Content.Clean(Content.Pickups[ability]) };
         if (Content.Lessons.TryGetValue(ability, out var more)) pages.Add(Content.Clean(more));
-        DialogLines("New command: " + ability, pages.ToArray(), () => { if (Easy) { var g = CurrentGoal(); if (ShowsCmd(g) && g.cmd.Contains(ability)) Say("Tip: the first time, the Goal box has a \"Type it for me\" button.", ""); } });
+        DialogLines("New command: " + ability, pages.ToArray(), () => { if (Easy) { var g = CurrentGoal(); if (ShowsCmd(g) && g.cmd.Contains(ability)) Say("Tip: the first time, the Goal box has a \"Show me\" button.", ""); } });
     }
 
     // ---------- region cards: what you'll learn here ----------

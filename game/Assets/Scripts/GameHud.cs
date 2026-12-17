@@ -54,9 +54,11 @@ public sealed partial class Game
         consoleBody = El(null, consoleEl);
         var row = El("promptrow", consoleEl); Lbl("you@userland $", "ps", row);
         prompt = new TextField { maxLength = 120 }; prompt.isDelayed = false; row.Add(prompt);
-        promptHint = Lbl("Press Enter to type a command · Tab completes · Esc to walk again", "prompthint", consoleEl);
+        PromptFocusable(false); // only Enter, /, the Type button or a click opens it: never the arrow keys moving focus
+        prompt.RegisterCallback<PointerDownEvent>(_ => FocusPrompt(), TrickleDown.TrickleDown);
+        promptHint = Lbl("E next to something builds a command · Enter types one", "prompthint", consoleEl);
         prompt.RegisterCallback<FocusInEvent>(_ => { promptFocused = true; padMove = Vector2.zero; });
-        prompt.RegisterCallback<FocusOutEvent>(_ => { promptFocused = false; });
+        prompt.RegisterCallback<FocusOutEvent>(_ => { promptFocused = false; PromptFocusable(false); });
         prompt.RegisterValueChangedCallback(e => { if (e.newValue == "/" && Time.frameCount <= promptFocusFrame + 4) prompt.SetValueWithoutNotify(""); }); // the / that opened the prompt
         prompt.RegisterCallback<KeyDownEvent>(OnPromptKey, TrickleDown.TrickleDown);
 
@@ -76,7 +78,9 @@ public sealed partial class Game
 
         // command list (the ring)
         ringWrap = El("ringwrap hidden", root);
-        var ring = El("ring", ringWrap); ringTitle = Lbl("Commands", "title", ring); ringSub = Lbl("", "muted", ring);
+        var ring = El("ring", ringWrap); ringTitle = Lbl("Commands", "title", ring); ringLine = Lbl("$ ", "mono ringline", ring);
+        ringSudo = Btn("sudo: off", () => { bSudo = !bSudo; DrawBuilder(); }, "btn-small", ring); ringSudo.tooltip = "Run the command as root (sudo). Some commands need it; most don't.";
+        ringSub = Lbl("", "muted", ring);
         var sv = new ScrollView(); ring.Add(sv); ringGrid = El("grid", sv.contentContainer);
         Btn("Close", CloseRing, null, ring);
         ringWrap.RegisterCallback<PointerDownEvent>(e => { if (e.target == ringWrap) CloseRing(); });
@@ -118,7 +122,7 @@ public sealed partial class Game
             var text = prompt.value; prompt.SetValueWithoutNotify(""); prompt.Blur(); promptFocused = false; promptCloseFrame = Time.frameCount; promptArmed = false;
             RunCommand(text, false); e.StopImmediatePropagation(); return;
         }
-        if (e.keyCode == KeyCode.Tab) { prompt.SetValueWithoutNotify(Complete(prompt.value)); prompt.schedule.Execute(() => { prompt.Focus(); prompt.SelectRange(prompt.value.Length, prompt.value.Length); }); e.StopImmediatePropagation(); return; }
+        if (e.keyCode == KeyCode.Tab) { prompt.SetValueWithoutNotify(Complete(prompt.value)); prompt.schedule.Execute(() => { PromptFocusable(true); prompt.Focus(); promptFocused = true; prompt.SelectRange(prompt.value.Length, prompt.value.Length); }); e.StopImmediatePropagation(); return; }
         if (e.keyCode == KeyCode.Escape) { prompt.Blur(); promptFocused = false; promptCloseFrame = Time.frameCount; promptArmed = false; e.StopImmediatePropagation(); return; }
         if (e.keyCode == KeyCode.UpArrow && history.Count > 0) { histPos = Mathf.Max(0, histPos - 1); prompt.SetValueWithoutNotify(history[histPos]); e.StopImmediatePropagation(); }
         if (e.keyCode == KeyCode.DownArrow && history.Count > 0) { histPos = Mathf.Min(history.Count, histPos + 1); prompt.SetValueWithoutNotify(histPos < history.Count ? history[histPos] : ""); e.StopImmediatePropagation(); }
@@ -126,7 +130,9 @@ public sealed partial class Game
     }
 
     int promptFocusFrame = -10; int promptCloseFrame = -10; bool promptArmed;
-    public void FocusPrompt() { if (screen != "play") return; promptFocusFrame = Time.frameCount; prompt.Focus(); promptFocused = true; }
+    // a TextField hands focus to its inner text input, so both must be switched
+    void PromptFocusable(bool on) { prompt.focusable = on; foreach (var e in prompt.Query<VisualElement>().ToList()) if (e != prompt && e.focusable != on && (e is TextElement || e.GetType().Name.Contains("TextInput"))) e.focusable = on; }
+    public void FocusPrompt() { if (screen != "play") return; promptFocusFrame = Time.frameCount; PromptFocusable(true); prompt.Focus(); promptFocused = true; }
 
     // ---------- every frame ----------
     void UpdateHud(float dt)
@@ -167,7 +173,7 @@ public sealed partial class Game
         padVisible = inPlay && (cfg.pad == "on" || cfg.pad == "auto" && Platform.HasTouch);
         padEl.style.display = padVisible ? DisplayStyle.Flex : DisplayStyle.None;
         root.EnableInClassList("withpad", padVisible);
-        promptHint.text = padVisible ? "Tap Type to enter a command, or Cmds to pick a form" : "Press Enter to type a command · Tab completes · Esc to walk again";
+        promptHint.text = padVisible ? "Tap something, or Cmds, to build a command" : promptFocused ? "Type a command · Tab completes · Esc to walk again" : "E next to something builds a command · Enter types one";
         promptHint.style.display = S.learned.Count < 3 || padVisible ? DisplayStyle.Flex : DisplayStyle.None;
         RedrawConsole();
     }
@@ -203,20 +209,21 @@ public sealed partial class Game
             if (pp.x < -40 || pp.y < -20 || pp.x > size.width + 40 || pp.y > size.height + 20) return;
             if (n >= labelPool.Count) { var nl = Lbl("", "wlabel", labelsLayer); nl.pickingMode = PickingMode.Ignore; labelPool.Add(nl); }
             var lb = labelPool[n++]; lb.text = text; lb.style.display = DisplayStyle.Flex;
-            lb.EnableInClassList("pid", cls == "pid"); lb.EnableInClassList("lit", cls == "lit");
+            lb.EnableInClassList("pid", cls == "pid"); lb.EnableInClassList("lit", cls == "lit"); lb.EnableInClassList("use", cls == "use");
             float w = Mathf.Max(lb.resolvedStyle.width, text.Length * 7.5f + 12);
             lb.style.left = Mathf.Clamp(pp.x - w / 2, 2, size.width - w - 2); lb.style.top = Mathf.Clamp(pp.y - 22, 2, size.height - 24);
             labelTexts.Add(text);
         }
         foreach (var m in mobs) if (!m.hidden && Vector2.Distance(m.pos, hero) < 12) Place(W3(m.pos + new Vector2(0, .25f), m.kind == "fork" && m.parent ? 1.45f : 1.1f), m.label != null ? m.label + " · " + m.pid : m.kind == "fork" ? "PID " + m.pid + " · PPID " + m.ppid : m.pid, "pid");
         bool showAll = Time.time < labelsUntil;
-        var near = Facing(1.6f);
+        var near = screen == "play" ? NearUsable() : null; // what E would use now: labelled "E · name"
         foreach (var t in things)
         {
             if (t.hidden || t.kind is "item" or "mem" or "scroll" or "exit") continue;
             if (!(showAll && InZone(t.t, zone) || t == near || t.lit)) continue;
             string text = t.kind == "chest" ? (Has(t.name) ? "(empty)" : "package") : t.kind == "npc" ? (t.name == "manifest" ? "Manifest" : "cron") : t.kind == "hydra" ? (Flag("hydra-gone") ? "" : "orphaned libraries") : t.kind == "hatch" ? "hatch" : t.kind == "plate" ? "port 9090" : t.name;
-            Place(W3(TileCenter(t.t), t.kind == "hydra" ? 1.9f : t.kind is "plate" or "hatch" ? .55f : 1.2f), text, t.lit ? "lit" : "");
+            if (t == near) text = "E · " + (text == "" ? "use" : text);
+            Place(W3(TileCenter(t.t), t.kind == "hydra" ? 1.9f : t.kind is "plate" or "hatch" ? .55f : 1.2f), text, t == near ? "use" : t.lit ? "lit" : "");
         }
         if (mapName == "vault" && bossGo && Vector2.Distance(bossPos, hero) < 12) Place(W3(bossPos + new Vector2(0, 1.1f), 3.0f), "hungd.service · " + UnitState("hungd.service"), Flag("boss") ? "" : "pid");
         if (mapName == "vault") foreach (var (ch, unit, x, y) in new[] { ('A', "hall.service", 20, 32), ('C', "bridge.service", 30, 18), ('D', "lamp.service", 20, 13) })
@@ -258,28 +265,84 @@ public sealed partial class Game
     }
 
     // ---------- command list ----------
-    // The command list: the forms you know. A form with a placeholder (FILE, PID, UNIT...) asks for it next, from
-    // everything that fits here, so a pad or gamepad can play without a keyboard and the choice is still yours.
-    Label ringTitle, ringSub;
-    public void OpenRing() => OpenRing(null);
-    public void OpenRing(string form)
+    // The command builder: you never have to type. E next to something (or tapping it), Q, Space or the Cmds button opens
+    // it. Pick the command, then its form, then what it acts on; sudo is a switch, so running as root is your call too.
+    // The command line builds up at the top as you choose, and runs when the last piece is picked. Typing still works.
+    Label ringTitle, ringSub, ringLine; Button ringSudo;
+    string bVerb, bForm, bTarget; bool bSudo, bReady;
+    public void OpenRing() => OpenBuilder(null, null, null);
+    public void OpenRing(string form) => OpenBuilder(form?.Split(' ')[0], form, null); // "kill PID": X on a gamepad
+    public void OpenBuilder(string verb, string form, string target)
     {
         if (screen != "play" && screen != "ring") return;
-        ringGrid.Clear();
-        if (form == null)
+        if (screen == "play") { bSudo = false; bReady = false; bTarget = target; synth.Play("blip"); }
+        bVerb = verb; bForm = form; DrawBuilder();
+        screen = "ring"; ringWrap.RemoveFromClassList("hidden"); RefreshHud();
+    }
+    // "Show me" in the Goal box (first time only): the builder with the whole command already chosen, and a Run button.
+    public void ShowMeBuilder(string cmd)
+    {
+        if (screen != "play") return;
+        bool sudo = cmd.StartsWith("sudo "); var bare = sudo ? cmd.Substring(5) : cmd;
+        foreach (var (verb, forms) in Content.Builder)
+            foreach (var f in forms)
+            {
+                var ph = PlaceholderIn(f); string value = null;
+                if (ph == null) { if (f != bare) continue; }
+                else
+                {
+                    int k = f.IndexOf(ph); string pre = f.Substring(0, k), suf = f.Substring(k + ph.Length);
+                    if (!bare.StartsWith(pre) || !bare.EndsWith(suf) || bare.Length <= pre.Length + suf.Length) continue;
+                    value = bare.Substring(k, bare.Length - pre.Length - suf.Length); if (value.Contains(' ')) continue;
+                }
+                bSudo = sudo; bVerb = verb; bForm = f; bTarget = value; bReady = true;
+                DrawBuilder(); screen = "ring"; ringWrap.RemoveFromClassList("hidden"); RefreshHud(); return;
+            }
+        FillPrompt(cmd); // a command the builder has no form for: put it in the prompt
+    }
+    string Assemble()
+    {
+        var line = bForm ?? (bVerb ?? "");
+        if (bForm != null && PlaceholderIn(bForm) != null && bTarget != null && (bReady || Candidates(bForm).Contains(bTarget))) line = Fill(bForm, bTarget);
+        return (bSudo ? "sudo " : "") + line;
+    }
+    void DrawBuilder()
+    {
+        ringGrid.Clear(); var items = new List<string>();
+        ringLine.text = "$ " + Assemble() + (bReady ? "" : " ▌");
+        ringSudo.text = bSudo ? "sudo: on (run as root)" : "sudo: off";
+        ringSudo.EnableInClassList("btn-primary", bSudo);
+        if (bReady)
         {
-            ringItems = Suggestions(); ringTitle.text = "Command forms you know"; ringSub.text = "Pick a form, then what it acts on. Typing works too.";
-            foreach (var s in ringItems) { var f = s; Btn(f, () => { if (PlaceholderIn(f) == null) RunCommand(f, false); else OpenRing(f); }, "mono", ringGrid); }
+            ringTitle.text = "Run this command?"; ringSub.text = "Each part was chosen for you this once. Next time you choose.";
+            Btn("Run", () => RunCommand(Assemble(), false), "btn-primary", ringGrid); items.Add("Run");
+        }
+        else if (bVerb == null)
+        {
+            ringTitle.text = bTarget != null ? "Run a command on " + bTarget : "Build a command";
+            ringSub.text = "1. Which command?";
+            foreach (var (verb, forms) in Content.Builder)
+                if (Has(Content.BuilderAbility(verb)) || verb == "pwd") { var v = verb; items.Add(v); Btn(v, () => { bVerb = v; var fs = Forms(v); bForm = fs.Length == 1 ? fs[0] : null; Step(); }, "mono", ringGrid); }
+        }
+        else if (bForm == null)
+        {
+            ringTitle.text = bVerb; ringSub.text = "2. Which form?";
+            foreach (var f in Forms(bVerb)) { var ff = f; items.Add(ff); Btn(ff, () => { bForm = ff; Step(); }, "mono", ringGrid); }
         }
         else
         {
-            var ph = PlaceholderIn(form); ringItems = Candidates(form); ringTitle.text = form; ringSub.text = ringItems.Count == 0 ? "Nothing here fits " + ph + "." : "Which " + ph + "?";
-            foreach (var v in ringItems) { var cmd = Fill(form, v); Btn(v, () => RunCommand(cmd, false), "mono", ringGrid); }
-            Btn("Back", () => OpenRing(null), null, ringGrid);
+            var ph = PlaceholderIn(bForm); var cands = Candidates(bForm);
+            if (bTarget != null && cands.Contains(bTarget)) { cands.Remove(bTarget); cands.Insert(0, bTarget); }
+            ringTitle.text = bForm; ringSub.text = cands.Count == 0 ? "Nothing here fits " + ph + ". Go back and pick another form." : "3. Which " + ph + "?";
+            foreach (var v in cands) { var vv = v; items.Add(vv); Btn(vv, () => { var nf = Fill(bForm, vv); if (PlaceholderIn(nf) != null) { bForm = nf; DrawBuilder(); } else RunCommand((bSudo ? "sudo " : "") + nf, false); }, vv == bTarget ? "mono btn-primary" : "mono", ringGrid); }
         }
-        screen = "ring"; ringWrap.RemoveFromClassList("hidden"); RefreshHud();
+        if (bVerb != null || bReady) Btn("Back", () => { if (bReady) { bReady = false; bForm = null; bVerb = null; } else if (bForm != null && Forms(bVerb).Length > 1) bForm = null; else { bForm = null; bVerb = null; } DrawBuilder(); }, null, ringGrid);
+        ringItems = items;
         ringGrid.schedule.Execute(() => { if (ringGrid.childCount > 0) ringGrid[0].Focus(); }).ExecuteLater(30);
     }
+    static string[] Forms(string verb) => Content.Builder.FirstOrDefault(b => b.verb == verb).forms ?? new[] { verb };
+    // a form with nothing left to choose runs at once
+    void Step() { if (bForm != null && PlaceholderIn(bForm) == null) { RunCommand((bSudo ? "sudo " : "") + bForm, false); return; } DrawBuilder(); }
     public void CloseRing() { CloseRingQuiet(); if (screen == "ring") screen = "play"; RefreshHud(); }
     void CloseRingQuiet() { ringWrap.AddToClassList("hidden"); if (screen == "ring") screen = "play"; }
 
@@ -385,15 +448,14 @@ public sealed partial class Game
         Lbl("You are a new process: a program that just started on a Linux computer. The computer is drawn as a map, and every folder is a place. Every command you find is a tool that opens a new part of the map.", "p", c);
         Lbl("What you'll learn", "h3", c); foreach (var l in Content.LearnTitle) Lbl(l, "p", c);
         Lbl("Your goal", "h3", c); Lbl("Find nine commands, reach the Unit Vault and get the stuck service hungd running again, then fix the next failure on your own. The Goal box at the top says what to do next. On Easy it shows the whole command the first time you need it, then only its form, and a yellow arrow points the way. At the end of each region an incident gives no steps at all.", "p", c);
-        Lbl("Move", "h3", c); Lbl("Arrow keys or WASD · click or tap where you want to go · the on-screen pad · a gamepad's stick or d-pad.", "p", c);
-        Lbl("Use things", "h3", c); Lbl("E (or A on a gamepad, or the Use button) uses what's in front of you: it reads a stone, opens a package, talks.", "p", c);
-        Lbl("Type commands", "h3", c); Lbl("Press Enter, type a command and press Enter again. Tab completes names. Up arrow repeats an earlier command. Esc goes back to walking.", "p", c);
-        Lbl("No keyboard?", "h3", c); Lbl("Q (or Y on a gamepad, or the Cmds button) lists the command forms you know. Pick a form, then what it acts on: a file, a PID, a unit.", "p", c);
-        Lbl("Processes", "h3", c); Lbl("Runaway processes show their PID. Space opens the prompt with kill typed; add the PID and press Enter. Clicking a process (or X on a gamepad) offers the PIDs near you.", "p", c);
+        Lbl("Move", "h3", c); Lbl("Arrow keys or WASD: one press, one step (hold to keep walking) · click or tap where you want to go · the on-screen pad · a gamepad's stick or d-pad.", "p", c);
+        Lbl("Use things and run commands", "h3", c); Lbl("Stand next to something: its label shows E. Press E (or A, or tap it). A package opens; for a file, a card asks which command to run on it. You build every command from choices: first the command, then its form, then what it acts on. The command line builds up at the top of the card. sudo is a switch on the card: some commands need root, most don't.", "p", c);
+        Lbl("Anywhere", "h3", c); Lbl("E with nothing next to you, Q, or the Cmds button opens the same card. Space (or X on a gamepad) starts it with kill. Clicking a process starts a kill with its PID offered first.", "p", c);
+        Lbl("Typing (optional)", "h3", c); Lbl("If you like a keyboard: Enter opens a prompt. Tab completes, Up repeats, Esc goes back to walking. One pipe into grep works: ls | grep lamp.", "p", c);
         Lbl("Mistakes", "h3", c); Lbl("A mistake stops the game and says why. Later, the same idea comes back as a question. Every end card lists what you missed and the right way.", "p", c);
-        Lbl("Stuck?", "h3", c); Lbl("On Easy, the first time you need a command, \"Type it for me\" puts it in the prompt. H gives a hint: a question, then a nudge, then the answer, or only the form once you've used it.", "p", c);
+        Lbl("Stuck?", "h3", c); Lbl("On Easy, the first time you need a command, \"Show me\" opens the card with it chosen for you. H gives a hint: a question, then a nudge, then the answer, or only the form once you've used it.", "p", c);
         Lbl("Other keys", "h3", c); Lbl("B ability book · L light or dark · M pause motion · Esc menu.", "p", c);
-        Lbl("Gamepad", "h3", c); Lbl("Stick or d-pad moves · A uses · X picks a PID to kill · Y opens the command forms · Start opens the menu.", "p", c);
+        Lbl("Gamepad", "h3", c); Lbl("Stick or d-pad moves · A uses · X builds a kill · Y opens the command card · Start opens the menu.", "p", c);
         Btn("Back", Back, "btn-primary", El("btns", c)); FocusFirst();
     }
 

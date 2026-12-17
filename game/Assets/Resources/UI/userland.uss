@@ -198,3 +198,9 @@ Button:active { background-color: var(--accent); color: var(--bg); }
 .light .block { background-color: rgba(0, 0, 0, 0.06); }
 .good { color: var(--ok); }
 .bad { color: var(--bad); }
+
+/* ---------- the command builder and what E would use ---------- */
+.wlabel.use { color: var(--ink); background-color: var(--accent); border-radius: 6px; -unity-font-style: bold; }
+.light .wlabel.use { color: rgb(255, 255, 255); }
+.ringline { font-size: 18px; color: var(--accent); background-color: rgba(0, 0, 0, 0.22); border-radius: 8px; padding: 6px 10px; margin: 4px 0 6px 0; white-space: normal; }
+.light .ringline { background-color: rgba(0, 0, 0, 0.06); }

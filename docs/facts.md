@@ -52,3 +52,4 @@ Every command and claim the game teaches, checked in Chrome on 2026-12-14 (CST) 
 - `dnf history rollback` is explained, not performed. One pipe is supported, and only into `grep`.
 - The units (hall, lift, lamp, hungd, exit, lantern...) and packages (ferry, keyring, lantern-wicks...) are made up; what the commands do to them is real.
 - Forkling copies are shown with a PID, a PPID and a process group (the parent's PID); stopping the parent stops new copies, and `kill -- -PGID` stops the group, as on a real system. Real programs don't usually fork a new copy for each one you stop: the game does that so a copy-first approach visibly fails.
+- The command builder offers a short list of commands, forms and values to choose from, some of them wrong on purpose. A real shell offers no list: you type the whole line (Tab completion helps). The line the builder assembles is the real command, and you can type it instead.

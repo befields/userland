@@ -118,7 +118,7 @@ public sealed partial class Game : MonoBehaviour
         foreach (var t in things) if (t.go) Destroy(t.go);
         foreach (var m in mobs) if (m.go) Destroy(m.go);
         foreach (var s in shots) if (s.go) Destroy(s.go);
-        things.Clear(); mobs.Clear(); shots.Clear(); if (bossGo) Destroy(bossGo); bossGo = null; walkPath = null; walking = false;
+        things.Clear(); mobs.Clear(); shots.Clear(); if (bossGo) Destroy(bossGo); bossGo = null; walkPath = null; walking = false; stepWalk = false;
     }
 
     public void LoadMap(string name)
@@ -306,11 +306,24 @@ public sealed partial class Game : MonoBehaviour
     {
         fireCool -= dt; iframes -= dt;
         // movement
+        // Movement goes tile by tile: a press (or a held key) steps to the next tile, so you always stop in the middle of
+        // a tile, next to things, never half inside a wall. A tap or click walks a path there.
         Vector2 move = ReadMove();
+        if (move.sqrMagnitude > .01f && (walkPath == null || walkPath.Count == 0 || !stepWalk))
+        {
+            var d = Mathf.Abs(move.x) > Mathf.Abs(move.y) ? (move.x < 0 ? Vector2Int.left : Vector2Int.right) : (move.y > 0 ? Vector2Int.down : Vector2Int.up); // map rows grow downward
+            facing = d == Vector2Int.down ? 0 : d == Vector2Int.up ? 1 : d == Vector2Int.left ? 2 : 3;
+            var cur = TileOf(hero + new Vector2(0, .2f)); var n = cur + d;
+            bool free = !SolidCell(n.x, n.y) && !things.Any(t => t.solid && !t.hidden && t.t == n);
+            walkPath = free ? new List<Vector2Int> { n } : null;
+            if (!free) { var c = new Vector2(cur.x + .5f, -cur.y - .9f); if ((c - hero).sqrMagnitude > .0004f) walkPath = new List<Vector2Int> { cur }; } // settle on this tile
+            stepWalk = true; walking = walkPath != null; walkStuckT = 0; walkLast = hero; pendingAct = false; pendingFace = null; PlaceHero();
+        }
+        move = Vector2.zero;
         if (walkPath != null && walkPath.Count > 0)
         {
             var tgt = new Vector2(walkPath[0].x + .5f, -walkPath[0].y - .9f); var d = tgt - hero;
-            if (d.magnitude < .12f) { walkPath.RemoveAt(0); if (walkPath.Count == 0) { walkPath = null; walking = false; } }
+            if (d.magnitude < .12f) { if (walkPath.Count == 1) hero = tgt; walkPath.RemoveAt(0); if (walkPath.Count == 0) { walkPath = null; walking = false; stepWalk = false; } }
             else move = d.normalized * Mathf.Min(1f, d.magnitude / Mathf.Max(5.2f * dt, 1e-4f)); // never step past the waypoint (slow frames)
             // a walk that makes no progress (something in the way) gives up after 1.5 s
             if ((hero - walkLast).sqrMagnitude > .01f) { walkLast = hero; walkStuckT = 0; }
@@ -319,7 +332,7 @@ public sealed partial class Game : MonoBehaviour
         if (move.sqrMagnitude > .01f)
         {
             idleT = 0;
-            if (Mathf.Abs(move.x) > Mathf.Abs(move.y)) facing = move.x < 0 ? 2 : 3; else facing = move.y > 0 ? 0 : 1;
+            if (!stepWalk) { if (Mathf.Abs(move.x) > Mathf.Abs(move.y)) facing = move.x < 0 ? 2 : 3; else facing = move.y > 0 ? 0 : 1; }
             var step = move.normalized * Mathf.Min(1f, move.magnitude) * 5.2f * dt;
             TryMove(ref hero, new Vector2(step.x, 0), .3f, .18f); TryMove(ref hero, new Vector2(0, step.y), .3f, .18f);
             walkT += dt;
@@ -352,12 +365,13 @@ public sealed partial class Game : MonoBehaviour
         Vector2 v = Vector2.zero; var k = Keyboard.current;
         if (k != null)
         {
-            if (k.leftArrowKey.isPressed || k.aKey.isPressed) v.x -= 1; if (k.rightArrowKey.isPressed || k.dKey.isPressed) v.x += 1;
-            if (k.upArrowKey.isPressed || k.wKey.isPressed) v.y += 1; if (k.downArrowKey.isPressed || k.sKey.isPressed) v.y -= 1;
+            // wasPressedThisFrame too: a quick tap shorter than a frame still takes a step
+            static bool On(UnityEngine.InputSystem.Controls.KeyControl a, UnityEngine.InputSystem.Controls.KeyControl b) => a.isPressed || a.wasPressedThisFrame || b.isPressed || b.wasPressedThisFrame;
+            if (On(k.leftArrowKey, k.aKey)) v.x -= 1; if (On(k.rightArrowKey, k.dKey)) v.x += 1;
+            if (On(k.upArrowKey, k.wKey)) v.y += 1; if (On(k.downArrowKey, k.sKey)) v.y -= 1;
         }
         var g = Gamepad.current; if (g != null) { var s = g.leftStick.ReadValue(); if (s.magnitude > .25f) v += s; v += g.dpad.ReadValue(); }
         v += padMove;
-        if (v.sqrMagnitude > 0) { walkPath = null; walking = false; }
         return Vector2.ClampMagnitude(v, 1f);
     }
 
@@ -422,15 +436,29 @@ public sealed partial class Game : MonoBehaviour
         }
         return best;
     }
+    // What E uses: a thing on a tile next to you (or under you), the one you face first. It is labelled "E" on the map.
+    static readonly HashSet<string> Usable = new() { "stone", "sign", "log", "chest", "npc", "hydra", "hatch", "lamp", "plate" };
+    public Thing NearUsable()
+    {
+        var me = TileOf(hero + new Vector2(0, .2f)); var f = me + (facing switch { 0 => Vector2Int.down, 1 => Vector2Int.up, 2 => Vector2Int.left, _ => Vector2Int.right });
+        Thing best = null; int bs = 99;
+        foreach (var t in things)
+        {
+            if (t.hidden || !Usable.Contains(t.kind) || t.kind == "chest" && Has(t.name)) continue;
+            int d = Mathf.Abs(t.t.x - me.x) + Mathf.Abs(t.t.y - me.y); if (d > 1 && !(t.kind == "hydra" && d <= 2)) continue;
+            int score = t.t == f ? 0 : d + 1; if (score < bs) { bs = score; best = t; }
+        }
+        return best;
+    }
     Vector2 FacingVec() => facing switch { 0 => Vector2.up, 1 => Vector2.down, 2 => Vector2.left, _ => Vector2.right };
 
     public void Act()
     {
         if (screen == "dialog") { DialogNext(); return; }
         if (screen != "play") return;
-        var t = Facing();
+        var t = NearUsable();
         if (t != null) { Interact(t); return; }
-        if (Has("kill") && mobs.Any(m => !m.hidden && Vector2.Distance(m.pos, hero) < 6)) { FillPrompt("kill "); return; }
+        if (S.learned.Count > 0) { OpenBuilder(null, null, null); return; }
         Say("Nothing here. Walk up to something and press E.", "");
     }
 
@@ -440,15 +468,15 @@ public sealed partial class Game : MonoBehaviour
         {
             case "stone": case "sign": case "log":
                 if (!Has("cat")) { Say("It's a file, but you can't read it yet.", "err"); return; }
-                RunCommand("cat " + t.name, true); break;
+                OpenBuilder(null, null, t.name); break;
             case "chest": OpenChest(t); break;
             case "npc": if (t.name == "manifest") TalkClerk(); else TalkCron(); break;
             case "hydra": Say(Flag("hydra-gone") ? "An empty pedestal. Nothing grows here now." : "The hydra's body. Its heads are libraries nothing needs. Read lair.txt.", ""); break;
             case "hatch":
-                if (Flag("vaultKnown")) Dialog("hatch", Has("cd") ? "The hatch hums. It opens for a process that changes into its directory.\nType  cd /etc/systemd/system" : "The hatch hums, but you need a way to change directory. Someone in town might help.");
+                if (Flag("vaultKnown")) Dialog("hatch", Has("cd") ? "The hatch hums. It opens for a process that changes into its directory: cd /etc/systemd/system. Press E anywhere and build it." : "The hatch hums, but you need a way to change directory. Someone in town might help.");
                 else Dialog("hatch", "A sealed hatch. No label you can read. The brass plate next to it might say more.");
                 break;
-            case "lamp": RunCommand("systemctl status power", true); break;
+            case "lamp": if (Has("systemctl")) OpenBuilder(null, null, "power"); else Say("A lamp wired to power.service.", ""); break;
             case "plate": Say("A port plate. Nothing listens on it yet.", ""); break;
         }
     }
@@ -580,7 +608,7 @@ public sealed partial class Game : MonoBehaviour
 
     void OutOfMemory()
     {
-        S.mem = S.maxMem; walkPath = null; walking = false;
+        S.mem = S.maxMem; walkPath = null; walking = false; stepWalk = false;
         foreach (var s in shots) Destroy(s.go); shots.Clear();
         var back = Arrivals.TryGetValue(Pwd, out var here) ? here : mapName == "vault" ? Arrivals["/etc/systemd/system"] : Arrivals["/home/you"];
         if (mapName == "vault" && InBossRoom()) back = ("vault", 19, 10);
@@ -668,8 +696,18 @@ public sealed partial class Game : MonoBehaviour
         float limit = screen == "booth-attract" ? float.MaxValue : 60f;
         if (idleT > limit && screen != "staff" && screen != "pin") { idleT = 0; ShowBoothAttract(); }
     }
-    public void BoothStart() { boothT = 0; idleT = 0; NewGame(0); Dialog("Booth route", "Three minutes. You'll learn to read a file with cat, find hidden files with ls -a, and stop a process, and a whole family of copies, with kill.\nMove with the arrows, WASD, the pad or a gamepad. E (or A) uses things. Space opens the prompt with kill typed for you."); }
+    public void BoothStart() { boothT = 0; idleT = 0; NewGame(0); Dialog("Booth route", "Three minutes. You'll learn to read a file with cat, find hidden files with ls -a, and stop a process, and a whole family of copies, with kill.\nMove with the arrows, WASD, the pad or a gamepad: one press, one step. E (or A) next to something lets you build a command for it, no typing. Space builds a kill."); }
     void BoothFinish() { ShowBoothEnd(boothT); }
+
+    // In play the arrows walk. A button clicked with the mouse (or one the builder focused) keeps keyboard focus, and
+    // UI Toolkit then moves focus with the arrows, until it lands in the prompt, where Up recalls old commands and
+    // the hero stops. So during play nothing in the UI keeps focus except the prompt you opened on purpose.
+    void DropUiFocus()
+    {
+        if (screen != "play") return;
+        var f = root?.panel?.focusController?.focusedElement as VisualElement;
+        if (f != null && f != prompt && !prompt.Contains(f)) f.Blur();
+    }
 
     void HandleGlobalKeys()
     {
@@ -677,18 +715,18 @@ public sealed partial class Game : MonoBehaviour
         if (k != null && k.anyKey.wasPressedThisFrame || g != null && (g.buttonSouth.wasPressedThisFrame || g.startButton.wasPressedThisFrame)) idleT = 0;
         if (k != null && k.leftCtrlKey.isPressed && k.leftAltKey.isPressed && k.sKey.wasPressedThisFrame) { OpenStaff(); return; }
         if (promptFocused) return;
+        DropUiFocus();
         if (screen == "booth-attract") { if (k != null && k.anyKey.wasPressedThisFrame && !k.leftCtrlKey.isPressed || g != null && g.buttonSouth.wasPressedThisFrame) BoothStart(); return; }
         if (k != null)
         {
             if (k.lKey.wasPressedThisFrame && screen != "pin") ToggleTheme();
             if (k.mKey.wasPressedThisFrame && screen != "pin") ToggleMotion();
-            if (k.escapeKey.wasPressedThisFrame) Back();
+            if (k.escapeKey.wasPressedThisFrame && Time.frameCount > promptCloseFrame + 1) Back(); // the Esc that closed the prompt is not a second Esc
             if (screen == "play")
             {
                 if (k.eKey.wasPressedThisFrame) Act();
-                // Space opens the prompt with "kill " typed, on release, so the space itself never lands in the prompt.
-                if (k.spaceKey.wasPressedThisFrame) { if (Has("kill")) spaceArmed = true; else Act(); }
-                if (spaceArmed && k.spaceKey.wasReleasedThisFrame) { spaceArmed = false; FillPrompt("kill "); }
+                // Space: the builder with kill chosen (pick the form and the PID)
+                if (k.spaceKey.wasPressedThisFrame) { if (Has("kill")) OpenBuilder("kill", null, null); else Act(); }
                 // Open the prompt on release, so the key that opens it never lands in it, and only for a press made in play
                 // (the Enter that submits a command closes the prompt on its press; its release must not reopen it).
                 if ((k.enterKey.wasPressedThisFrame || k.slashKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) && Time.frameCount > promptCloseFrame + 1) promptArmed = true;
@@ -703,12 +741,12 @@ public sealed partial class Game : MonoBehaviour
         {
             if (g.startButton.wasPressedThisFrame) { if (screen == "play") ShowPause(); else Back(); }
             if (g.buttonEast.wasPressedThisFrame && screen != "play") Back(); // B goes back; in the world it does nothing
-            if (screen == "play") { if (g.buttonSouth.wasPressedThisFrame) Act(); if (g.buttonWest.wasPressedThisFrame && Has("kill")) OpenRing("kill PID"); if (g.buttonNorth.wasPressedThisFrame) OpenRing(); }
+            if (screen == "play") { if (g.buttonSouth.wasPressedThisFrame) Act(); if (g.buttonWest.wasPressedThisFrame && Has("kill")) OpenBuilder("kill", null, null); if (g.buttonNorth.wasPressedThisFrame) OpenRing(); }
             else if (screen == "dialog" && g.buttonSouth.wasPressedThisFrame) DialogNext();
         }
     }
 
-    bool spaceArmed;
+    bool stepWalk, pendingAct;
     public void ToggleTheme() { cfg.theme = cfg.theme == "light" ? "dark" : "light"; ApplyTheme(); SaveSettings(); Say("Theme: " + cfg.theme + " (L)", ""); }
     public void ApplyTheme() { Art.SetTheme(cfg.theme == "light"); ApplyLook(); Redraw(); BuildMotes(); if (bossGo) BuildBoss(); if (guideBuilt) BuildMarker(); PlaceHero(); ApplyHudTheme(); Platform.Theme(cfg.theme == "light"); }
     public void ToggleMotion() { cfg.motion = !cfg.motion; cfg.motionSet = true; SaveSettings(); Say(cfg.motion ? "Motion on (M)" : "Motion paused (M)", ""); RefreshHud(); }
@@ -724,7 +762,7 @@ public sealed partial class Game : MonoBehaviour
             case "continue": Continue(c.n); break;
             case "type": RunCommand(c.text, false); break;
             case "walkto": testResult = WalkTo(c.x, c.y) ? "ok" : "nopath"; break;
-            case "teleport": hero = new Vector2(c.x + .5f, -c.y - .9f); PlaceHero(true); break;
+            case "teleport": walkPath = null; walking = false; stepWalk = false; hero = new Vector2(c.x + .5f, -c.y - .9f); PlaceHero(true); break;
             case "face": facing = c.n; break;
             case "act": Act(); break;
             case "answer": AnswerCheck(c.n); break;
@@ -753,7 +791,7 @@ public sealed partial class Game : MonoBehaviour
     }
     string testResult = "";
 
-    [Serializable] class Pub { public string screen, map, zone, dialogTitle, dialogText, testResult, theme, version, goal, goalTitle, goalHow, promptText, goalMap, goalCmd, checkId, goalTag, goalUse, screenText; public int x, y, mem, maxMem, mobsLeft, goalX, goalY; public bool booth, walking, motion, pad, ready, promptOpen, music, sfx, easy, marker, edgeArrow; public float seconds, boothT, panelScale; public List<string> learned, flags, console, mobs, labels, ring, overflow, checkOptions, cardText; public int sw, sh; }
+    [Serializable] class Pub { public string screen, map, zone, dialogTitle, dialogText, testResult, theme, version, goal, goalTitle, goalHow, promptText, goalMap, goalCmd, checkId, goalTag, goalUse, screenText, ringLine, ringTitle; public bool sudo; public int x, y, mem, maxMem, mobsLeft, goalX, goalY; public bool booth, walking, motion, pad, ready, promptOpen, music, sfx, easy, marker, edgeArrow; public float seconds, boothT, panelScale; public List<string> learned, flags, console, mobs, labels, ring, overflow, checkOptions, cardText; public int sw, sh; }
     Goal pubGoal;
     void Publish()
     {
@@ -764,7 +802,7 @@ public sealed partial class Game : MonoBehaviour
             ready = true, version = Content.Version, screen = screen, map = mapName, zone = Pwd, x = t.x, y = t.y, mem = S.mem, maxMem = S.maxMem, booth = booth, walking = walking, motion = cfg.motion, theme = cfg.theme,
             learned = S.learned, flags = S.flags, seconds = S.seconds, boothT = boothT, testResult = testResult, dialogTitle = dialogTitleText, dialogText = dialogBodyText,
             console = consoleLines.Select(l => l.text).ToList(), mobs = mobs.Select(m => $"{m.kind}:{m.pid}:{TileOf(m.pos).x},{TileOf(m.pos).y}:{(m.hidden ? "hidden" : "seen")}:{m.ppid}:{(m.parent ? "parent" : "")}").ToList(),
-            mobsLeft = mobs.Count, checkId = checkNow?.id ?? "", checkOptions = checkOrder, cardText = cardTexts, goalTag = guideBuilt ? goalTag.text : "", pad = padVisible, promptOpen = promptFocused, music = cfg.music, sfx = cfg.sfx, easy = Easy, goal = goalId, goalX = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.x : -1, goalY = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.y : -1, goalMap = pubGoal?.map ?? "", goalCmd = pubGoal?.cmd ?? "", goalUse = pubGoal?.use ?? "", screenText = screen is "play" or "ring" || screenWrap == null ? "" : string.Join("\n", screenWrap.Query<Label>().ToList().Select(l => l.text)), goalTitle = guideBuilt ? goalTitle.text : "", goalHow = guideBuilt ? goalHow.text : "", marker = guideBuilt && marker.activeSelf, edgeArrow = guideBuilt && edgeArrow.resolvedStyle.display == DisplayStyle.Flex, promptText = prompt != null ? prompt.value : "", panelScale = panelScale, ring = ringItems, overflow = lastOverflow, sw = Screen.width, sh = Screen.height,
+            mobsLeft = mobs.Count, checkId = checkNow?.id ?? "", checkOptions = checkOrder, cardText = cardTexts, goalTag = guideBuilt ? goalTag.text : "", pad = padVisible, promptOpen = promptFocused, music = cfg.music, sfx = cfg.sfx, easy = Easy, goal = goalId, goalX = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.x : -1, goalY = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.y : -1, goalMap = pubGoal?.map ?? "", goalCmd = pubGoal?.cmd ?? "", goalUse = pubGoal?.use ?? "", screenText = screen is "play" or "ring" || screenWrap == null ? "" : string.Join("\n", screenWrap.Query<Label>().ToList().Select(l => l.text)), goalTitle = guideBuilt ? goalTitle.text : "", goalHow = guideBuilt ? goalHow.text : "", marker = guideBuilt && marker.activeSelf, edgeArrow = guideBuilt && edgeArrow.resolvedStyle.display == DisplayStyle.Flex, promptText = prompt != null ? prompt.value : "", panelScale = panelScale, ring = ringItems, ringLine = ringLine?.text ?? "", ringTitle = ringTitle?.text ?? "", sudo = bSudo, overflow = lastOverflow, sw = Screen.width, sh = Screen.height,
             labels = labelTexts,
         };
         Platform.Publish(JsonUtility.ToJson(p));

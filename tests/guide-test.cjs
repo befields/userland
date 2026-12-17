@@ -1,9 +1,10 @@
 // The guide, and why following it alone is not enough. A new player who does only what the Goal box shows gets the
-// whole command (and "Type it for me") the first time each command form is needed; after that the box shows only
+// whole command (and "Show me") the first time each command form is needed; after that the box shows only
 // the form (kill PID), and the incident at the end of each region shows nothing at all. So:
 //   1. doing only what the Goal box says stalls at the first goal whose form was used before, and never wins;
 //   2. a player who fills in the forms they've learned (here the test supplies the value, as a player who remembers
-//      the form would) walks every goal, solves both incidents with no steps, and finishes both regions;
+//      the form would) walks every goal, solves both incidents with no steps, and finishes both regions, building
+//      every command in the command builder (Q, then command, form and value): no typing anywhere;
 //   3. a mistake gets a why card, and the same idea comes back as a question after the next goal (the comeback);
 //   4. the end card teaches on a loss and on quitting: what you can now do, what you missed and the right way,
 //      a cheat sheet and the next step. Also: the welcome, lessons, Easy and Expert.
@@ -30,25 +31,45 @@ const PLACEHOLDER = /\b(FILE|PID|PGID|UNIT|DIR|WORD|NAME|PACKAGE|ID|SCRIPT)\b|_{
     }
     return 'nopath';
   };
-  const typeIt = async (want) => { // press "Type it for me", wait for the prompt to fill, press Enter
-    await click(page, 'Type it for me');
-    // Unity fills the prompt on its next frame, which on a software-rendered runner can come after the click's
-    // fixed wait, so wait (up to 5 s) for the prompt to change before checking what it says.
-    let t = await cmd(page, { cmd: 'noop' }); for (let i = 0; i < 25 && !t.promptText; i++) { await pause(200); t = await cmd(page, { cmd: 'noop' }); }
-    const fine = t.promptText === want || (/^kill \d+$/.test(want) && /^kill \d+$/.test(t.promptText)); // moving targets: the nearest PID can change
-    if (fine) { await page.keyboard.press('Enter'); await pause(500); }
-    return fine ? true : t.promptText;
+  const showIt = async (want) => { // press "Show me": the builder opens with the whole command chosen; press Run
+    let t = await click(page, 'Show me', { to: 'ring' });
+    const fine = t.screen === 'ring' && (t.ringLine === '$ ' + want || (/^kill \d+$/.test(want) && /^\$ kill \d+$/.test(t.ringLine))) && t.ring.includes('Run'); // moving targets: the nearest PID can change
+    if (fine) { await click(page, 'Run'); await pause(300); } else if (t.screen === 'ring') await page.keyboard.press('Escape');
+    return fine ? true : t.screen + ' "' + t.ringLine + '"';
   };
+  // The command builder, as a player who knows the command would use it: Q, sudo if needed, the command, its form,
+  // then each value. The forms are read off the buttons; a placeholder is any capital word the game uses.
+  const formRe = (f) => new RegExp('^' + f.split(/\b(FILE|PID|PGID|UNIT|DIR|WORD|NAME|PACKAGE|ID|SCRIPT)\b/).map((x, i) => (i % 2 ? '(\\S+)' : x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('') + '$');
+  const built = [], typedInstead = [];
+  const build = async (pg, want) => {
+    const sudo = want.startsWith('sudo '); const bare = sudo ? want.slice(5) : want; const verb = bare.startsWith('./') ? './' : bare.split(' ')[0];
+    if ((await L.state(pg)).screen === 'check') await closeDialogs(pg);
+    await pg.keyboard.press('KeyQ'); let t; try { t = await until(pg, (q) => q.screen === 'ring', 'the builder', 4000); } catch { return false; }
+    const give = async () => { await pg.keyboard.press('Escape'); await pause(200); return false; };
+    if (sudo) t = await click(pg, 'sudo: off');
+    if (!t.ring.includes(verb)) return give();
+    t = await click(pg, verb);
+    if (t.screen === 'ring' && t.ringTitle === verb) { // which form?
+      const f = t.ring.find((x) => x === bare) || t.ring.find((x) => formRe(x).test(bare)); if (!f) return give(); t = await click(pg, f);
+    }
+    for (let i = 0; i < 3 && t.screen === 'ring'; i++) { // which value? (grep WORD FILE asks twice)
+      const m = bare.match(formRe(t.ringTitle)); if (!m) return give();
+      let v = m[1]; if (!t.ring.includes(v) && /^kill/.test(bare)) v = t.ring.find((x) => /^\d+$/.test(x)); // moving targets
+      if (!v || !t.ring.includes(v)) return give(); t = await click(pg, v);
+    }
+    await pause(150); return true;
+  };
+  const run = async (want) => { if (await build(page, want)) { built.push(want); return L.state(page); } typedInstead.push(want); return L.type(page, want); };
   // the incidents: what a player who learned the region does, with nothing in the Goal box
   const incident1 = async () => {
-    await L.type(page, 'systemctl status exit'); await L.type(page, 'journalctl -u exit');
-    const q = await L.type(page, 'sudo ss -ltnp'); const spid = q.flags.find((f) => f.startsWith('inc1:pid=')).split('=')[1];
+    await run('systemctl status exit'); await run('journalctl -u exit');
+    const q = await run('sudo ss -ltnp'); const spid = q.flags.find((f) => f.startsWith('inc1:pid=')).split('=')[1];
     const st = L.mobs(q, 'stray')[0]; if (st) await L.walk(page, st.x, st.y + 1, 'near the stray');
-    await L.type(page, 'kill ' + spid); return L.type(page, 'sudo systemctl restart exit');
+    await run('kill ' + spid); return run('sudo systemctl restart exit');
   };
   const incident2 = async () => {
-    await L.type(page, 'systemctl status lantern'); await L.type(page, 'dnf provides /usr/share/lantern/wicks.conf');
-    await L.type(page, 'sudo dnf install lantern-wicks'); return L.type(page, 'sudo systemctl restart lantern');
+    await run('systemctl status lantern'); await run('dnf provides /usr/share/lantern/wicks.conf');
+    await run('sudo dnf install lantern-wicks'); return run('sudo systemctl restart lantern');
   };
 
   const seen = [], typedIt = [], faded = [], incidents = []; let stuck = 0, last = '', guard = 0, mode = 'box', stall = null;
@@ -59,15 +80,15 @@ const PLACEHOLDER = /\b(FILE|PID|PGID|UNIT|DIR|WORD|NAME|PACKAGE|ID|SCRIPT)\b|_{
     if (s.goal === 'all-done') break;
     if (process.env.GUIDE_LOG) console.log('step', guard, mode, s.goal, s.goalCmd, s.x + ',' + s.y, s.map, '->', s.goalX + ',' + s.goalY);
     if (s.goal + s.goalCmd === last) { if (++stuck > 6) break; } else { stuck = 0; last = s.goal + s.goalCmd; if (!seen.includes(s.goal)) seen.push(s.goal); }
-    const btn = (await L.buttons(page)).some((x) => x.t === 'Type it for me');
+    const btn = (await L.buttons(page)).some((x) => x.t === 'Show me');
     if (s.goal.startsWith('incident')) {
-      ok(s.goalTag === 'INCIDENT' && !s.goalCmd && !btn && !s.marker && !PLACEHOLDER.test(s.goalHow), `${s.goal}: the Goal box says what failed, and gives no command, form, marker or Type it`);
+      ok(s.goalTag === 'INCIDENT' && !s.goalCmd && !btn && !s.marker && !PLACEHOLDER.test(s.goalHow), `${s.goal}: the Goal box says what failed, and gives no command, form, marker or Show me`);
       incidents.push(s.goal); await (s.goal === 'incident1' ? incident1() : incident2()); continue;
     }
-    if (s.goalCmd && !s.goalHow.includes('Type  ' + s.goalCmd) && !s.goalHow.includes('before:')) { await pause(300); continue; } // the box redraws next frame
-    if (s.goalCmd && !s.goalHow.includes('Type  ' + s.goalCmd)) { // used before: only the form
+    if (s.goalCmd && !s.goalHow.includes('Run  ' + s.goalCmd) && !s.goalHow.includes('before:')) { await pause(300); continue; } // the box redraws next frame
+    if (s.goalCmd && !s.goalHow.includes('Run  ' + s.goalCmd)) { // used before: only the form
       const form = (s.goalHow.split('before:')[1] || '').trim();
-      ok(!btn && /You've done this before/.test(s.goalHow) && PLACEHOLDER.test(form) && !s.goalHow.includes(s.goalCmd), `${s.goal}: used before, so the box shows only the form, with no Type it ("${form}")`);
+      ok(!btn && /You've done this before/.test(s.goalHow) && PLACEHOLDER.test(form) && !s.goalHow.includes(s.goalCmd), `${s.goal}: used before, so the box shows only the form, with no Show me ("${form}")`);
       if (!faded.includes(s.goalUse)) faded.push(s.goalUse);
       if (mode === 'box') { // the box alone: type exactly what it shows; the goal must not move on
         await L.type(page, form); await closeDialogs(page);
@@ -80,14 +101,14 @@ const PLACEHOLDER = /\b(FILE|PID|PGID|UNIT|DIR|WORD|NAME|PACKAGE|ID|SCRIPT)\b|_{
     if (far || (!s.goalCmd && s.goalX >= 0 && s.goalMap === s.map)) side = await near(s.goalX, s.goalY);
     s = await cmd(page, { cmd: 'noop' }); if (s.screen !== 'play') { await closeDialogs(page); continue; }
     if (s.goal + s.goalCmd !== last) continue;
-    if (s.goalCmd && s.goalHow.includes('Type  ' + s.goalCmd)) {
-      if (!(await L.buttons(page)).some((x) => x.t === 'Type it for me')) { await L.type(page, s.goalCmd); continue; } // its command isn't found yet
-      const r = await typeIt(s.goalCmd); if (r !== true) { ok(false, `Type it for me fills "${s.goalCmd}" (got "${r}")`); break; }
+    if (s.goalCmd && s.goalHow.includes('Run  ' + s.goalCmd)) {
+      if (!(await L.buttons(page)).some((x) => x.t === 'Show me')) { await run(s.goalCmd); continue; } // its command isn't found yet
+      const r = await showIt(s.goalCmd); if (r !== true) { ok(false, `Show me sets up "${s.goalCmd}" in the builder (got ${r})`); break; }
       if (s.goalUse && !typedIt.includes(s.goalUse + '#' + s.goal)) typedIt.push(s.goalUse + '#' + s.goal);
     } else if (s.goalCmd) {
-      await L.type(page, s.goalCmd); // the learner fills in the form
+      await run(s.goalCmd); // the learner fills in the form, in the builder
     } else if (s.goal === 'impostor' && has(s, 'term-caught')) {
-      await L.type(page, 'kill -9 31337'); // the why card said TERM can be caught; KILL can't
+      await run('kill -9 31337'); // the why card said TERM can be caught; KILL can't
     } else if (side !== 'nopath') {
       if (side) await cmd(page, { cmd: 'face', n: side[1] === 1 ? 0 : side[1] === -1 ? 1 : side[0] === -1 ? 3 : 2 });
       await page.keyboard.press('KeyE'); await pause(400); // the game faces what you walked up to; E uses it
@@ -99,7 +120,8 @@ const PLACEHOLDER = /\b(FILE|PID|PGID|UNIT|DIR|WORD|NAME|PACKAGE|ID|SCRIPT)\b|_{
   ok(s.goal === 'all-done', `filling in the forms you've learned finishes both regions (stopped at "${s.goal}" after ${seen.length} goals: ${seen.join(', ')})`);
   ok(incidents.includes('incident1') && incidents.includes('incident2') && has(s, 'inc1-fixed') && has(s, 'inc2-fixed'), 'both incidents were solved with nothing in the Goal box');
   const forms = typedIt.map((x) => x.split('#')[0]);
-  ok(new Set(forms).size === forms.length && forms.length >= 12, `"Type it for me" appeared only the first time each form was needed (${forms.length} forms: ${forms.join(', ')})`);
+  ok(new Set(forms).size === forms.length && forms.length >= 12, `"Show me" appeared only the first time each form was needed (${forms.length} forms: ${forms.join(', ')})`);
+  ok(typedInstead.length === 0 && built.length >= 20, `every command was built in the builder, none typed (${built.length} built; typed instead: ${typedInstead.join(', ') || 'none'})`);
   ok(faded.length >= 8, `after that, the box showed only the form (${faded.length} forms: ${faded.join(', ')})`);
   ok(seen.length >= 40, `the guide walks through every step (${seen.length} goals)`);
   await cmd(page, { cmd: 'timescale', f: 1 });
@@ -119,9 +141,10 @@ const PLACEHOLDER = /\b(FILE|PID|PGID|UNIT|DIR|WORD|NAME|PACKAGE|ID|SCRIPT)\b|_{
     const st = await cmd(p2, { cmd: 'noop' }); const m = L.mobs(st, 'runaway').find((q) => q.pid === pid); if (!m) break;
     const pos = await cmd(p2, { cmd: 'screenpos', x: m.x, y: m.y });
     const [sx, sy] = pos.testResult.split(',').map(Number); await p2.mouse.click(sx, sy); await pause(250);
-    const t = await cmd(p2, { cmd: 'noop' }); filled = t.promptText === 'kill ' + pid; if (!filled) await p2.keyboard.press('Escape');
+    const t = await cmd(p2, { cmd: 'noop' }); filled = t.screen === 'ring' && t.ringTitle === 'kill' && t.ring.includes('kill PID'); if (!filled && t.screen === 'ring') await p2.keyboard.press('Escape');
   }
-  ok(filled, 'clicking a runaway puts "kill PID" in the prompt');
+  ok(filled, 'clicking a runaway opens the builder at kill: which form?');
+  if (filled) { s = await click(p2, 'kill PID'); ok(s.ring[0] === pid && s.ringLine === '$ kill ' + pid + ' ▌', `then which PID, with the one you clicked first ("${s.ringLine}")`); }
   for (let i = 0; i < 4; i++) { // back to plain play: close the prompt, or the menu if an Esc opened it
     const q = await cmd(p2, { cmd: 'noop' });
     if (q.screen !== 'play' || q.promptOpen) await p2.keyboard.press('Escape'); else break;
@@ -148,7 +171,7 @@ const PLACEHOLDER = /\b(FILE|PID|PGID|UNIT|DIR|WORD|NAME|PACKAGE|ID|SCRIPT)\b|_{
   await p2.mouse.click(cx, cy); s = await until(p2, (q) => !q.walking && q.x === 44, 'click to walk', 8000); ok(s.x === 44 && s.y === 38, 'clicking the ground walks there');
   ok(s.mem === s.maxMem, 'Easy: runaways never cost memory');
   await cmd(p2, { cmd: 'screen', value: 'pause' }); await click(p2, 'Settings'); await click(p2, 'Easy'); s = await click(p2, 'Back', { to: 'menu' }); await click(p2, 'Resume');
-  s = await cmd(p2, { cmd: 'noop' }); ok(!s.easy && /Press H/.test(s.goalHow) && !s.marker && !(await L.buttons(p2)).some((x) => x.t === 'Type it for me'), 'Expert: the Goal box shows only the goal, no marker, no Type it');
+  s = await cmd(p2, { cmd: 'noop' }); ok(!s.easy && /Press H/.test(s.goalHow) && !s.marker && !(await L.buttons(p2)).some((x) => x.t === 'Show me'), 'Expert: the Goal box shows only the goal, no marker, no Show me');
   // a loss on Expert: the end card still teaches. Runaways are back in the garden on a fresh slot.
   await cmd(p2, { cmd: 'new', n: 2 }); await closeDialogs(p2); await cmd(p2, { cmd: 'learn', value: 'cat,kill' }); await cmd(p2, { cmd: 'flag', value: 'read:README' });
   await L.type(p2, 'kill'); await closeDialogs(p2); await cmd(p2, { cmd: 'timescale', f: 2.5 });

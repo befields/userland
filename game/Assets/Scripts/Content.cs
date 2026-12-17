@@ -163,17 +163,17 @@ public static class Content
     // Page 2 of a lesson: how to use the command right here.
     public static readonly Dictionary<string, string> Lessons = new()
     {
-        ["cat"] = "Try it: stand next to the stone, press Enter, type  cat README  and press Enter again.\n(Pressing E next to something does the same.)",
+        ["cat"] = "Try it: stand next to the stone and press E (or tap the stone). A card asks which command to run on it: pick cat.",
         ["kill"] = "Try it: in the garden, each runaway shows its PID. Press Space: the prompt opens with  kill  typed for you. Add the number, like  kill 8034,  and press Enter.\nTab completes a PID, and clicking a runaway puts its kill command in the prompt.",
-        ["ls"] = "Try it: here in the garden, type  ls -a  and watch for something new.",
-        ["chmod"] = "Try it: go west to the river and, next to the stone bridge.sh, type  chmod +x bridge.sh.  Then run the script by its path:  ./bridge.sh",
+        ["ls"] = "Try it: here in the garden, press E, pick ls, then ls -a, and watch for something new.",
+        ["chmod"] = "Try it: go west to the river. Next to the stone bridge.sh, press E and build  chmod +x bridge.sh.  Then run the script by its path:  ./bridge.sh",
         ["cd"] = "Try it:  cd ~  goes home and  cd /etc  comes back here. You'll need cd to reach the vault later.",
-        ["grep"] = "Try it: in the marsh, /var/log, type  grep vault *  to search every log file there for the word vault.",
+        ["grep"] = "Try it: in the marsh, /var/log, press E and build  grep vault *  to search every log file there for the word vault.",
         ["systemctl"] = "Try it:  systemctl status hall  shows the first gate is stopped.  sudo systemctl start hall  opens it.",
-        ["rpm"] = "Try it: at the market gate, just north, type  rpm -q bash",
-        ["ss"] = "Try it: in hungd's room, type  sudo ss -ltnp  and look for port 8080.",
-        ["dnf"] = "Try it: at the canal, east of the market street, type  dnf search ferry",
-        ["journalctl"] = "Try it: the north gate is lamp.service and it won't start. Type  journalctl -u lamp  to see why.",
+        ["rpm"] = "Try it: at the market gate, just north, press E and build  rpm -q bash",
+        ["ss"] = "Try it: in hungd's room, press E and build  sudo ss -ltnp  (switch sudo on), then look for port 8080.",
+        ["dnf"] = "Try it: at the canal, east of the market street, press E and build  dnf search ferry",
+        ["journalctl"] = "Try it: the north gate is lamp.service and it won't start. Press E and build  journalctl -u lamp  to see why.",
     };
 
     public static readonly string[] Hints =
@@ -232,6 +232,21 @@ public static class Content
         ("dnf", "dnf search WORD"), ("dnf", "dnf provides FILE"), ("dnf", "sudo dnf install PACKAGE"), ("dnf", "sudo dnf remove PACKAGE"),
         ("dnf", "dnf history"), ("dnf", "sudo dnf history undo ID"), ("dnf", "sudo dnf autoremove"),
     };
+    // ---------- the command builder (E, Q, tap): pick a command, then its form, then what it acts on ----------
+    // No sudo in these forms: sudo is a switch on the card, so running as root is the player's call too.
+    public static readonly (string verb, string[] forms)[] Builder =
+    {
+        ("cat", new[] { "cat FILE" }), ("ls", new[] { "ls", "ls -a" }), ("kill", new[] { "kill PID", "kill -9 PID", "kill -- -PGID" }),
+        ("chmod", new[] { "chmod +x FILE", "chmod -x FILE" }), ("./", new[] { "./SCRIPT" }), ("cd", new[] { "cd DIR", "cd ~" }),
+        ("grep", new[] { "grep WORD FILE", "grep WORD *", "grep -r WORD ." }),
+        ("systemctl", new[] { "systemctl status UNIT", "systemctl start UNIT", "systemctl restart UNIT", "systemctl stop UNIT" }),
+        ("journalctl", new[] { "journalctl -u UNIT" }), ("ss", new[] { "ss -ltnp", "ss -ltn" }),
+        ("rpm", new[] { "rpm -q NAME", "rpm -qf FILE", "rpm -qa" }),
+        ("dnf", new[] { "dnf search WORD", "dnf provides FILE", "dnf install PACKAGE", "dnf remove PACKAGE", "dnf history", "dnf history undo ID", "dnf autoremove" }),
+        ("pwd", new[] { "pwd" }),
+    };
+    public static string BuilderAbility(string verb) => verb == "./" ? "chmod" : verb;
+
     public static readonly string[] GrepWords = { "vault", "hungd", "cron", "bridge", "lamp", "trash" };
     public static readonly string[] SearchWords = { "ferry", "lantern", "keys", "fog", "moss" };
 
@@ -263,8 +278,8 @@ public static class Content
         ["grepfile"] = new Check { id = "grepfile", q = "Which command prints the lines of the file messages that contain error?", options = new[] { "grep error messages", "grep messages error", "grep error" }, wrongWhy = new[] { "", "The pattern comes first, then the files.", "With no file, grep reads standard input and waits." }, why = "grep PATTERN FILE... [F6, F29]" },
         ["denied"] = new Check { id = "denied", q = "./backup.sh answers: Permission denied. What do you run first?", options = new[] { "chmod +x backup.sh", "sudo ./backup.sh", "cat backup.sh" }, wrongWhy = new[] { "", "The file still has no execute bit.", "cat only prints the script." }, why = "A script runs only once it is marked executable [F5]." },
         ["dotslash"] = new Check { id = "dotslash", q = "deploy.sh is executable and in this folder. How do you run it?", options = new[] { "./deploy.sh", "deploy.sh", "run deploy.sh" }, wrongWhy = new[] { "", "bash looks for a bare name only in PATH, so: command not found.", "There's no run command." }, why = "A command name with a slash is run from that path [F30]." },
-        ["sudo-unit"] = new Check { id = "sudo-unit", q = "systemctl start web answers: Access denied. What do you type?", options = new[] { "sudo systemctl start web", "systemctl start web --force", "chmod +x web.service" }, wrongWhy = new[] { "", "No option replaces root privileges.", "Unit files aren't run like scripts." }, why = "Changing units needs administrative privileges [F33]." },
-        ["sudo-dnf"] = new Check { id = "sudo-dnf", q = "dnf install zip says it has to be run with superuser privileges. What do you type?", options = new[] { "sudo dnf install zip", "rpm -q zip", "dnf search zip" }, wrongWhy = new[] { "", "rpm -q only asks whether zip is installed.", "dnf search only looks; it installs nothing." }, why = "Installing changes the system, so it needs root [F36]." },
+        ["sudo-unit"] = new Check { id = "sudo-unit", q = "systemctl start web answers: Access denied. What do you run?", options = new[] { "sudo systemctl start web", "systemctl start web --force", "chmod +x web.service" }, wrongWhy = new[] { "", "No option replaces root privileges.", "Unit files aren't run like scripts." }, why = "Changing units needs administrative privileges [F33]." },
+        ["sudo-dnf"] = new Check { id = "sudo-dnf", q = "dnf install zip says it has to be run with superuser privileges. What do you run?", options = new[] { "sudo dnf install zip", "rpm -q zip", "dnf search zip" }, wrongWhy = new[] { "", "rpm -q only asks whether zip is installed.", "dnf search only looks; it installs nothing." }, why = "Installing changes the system, so it needs root [F36]." },
         ["log-first"] = new Check { id = "log-first", q = "web.service failed to start. What do you run first?", options = new[] { "journalctl -u web", "sudo systemctl restart web", "sudo dnf remove web" }, wrongWhy = new[] { "", "It fails the same way until the cause is fixed.", "Removing it fixes nothing and loses the service." }, why = "The unit's log says why it failed [F10]." },
         ["port"] = new Check { id = "port", q = "A service logs: Address already in use (port 8080). Which command shows what holds the port?", options = new[] { "sudo ss -ltnp", "journalctl -u 8080", "rpm -qf 8080" }, wrongWhy = new[] { "", "journalctl -u takes a unit name, not a port.", "rpm -qf asks who owns a file, not a port." }, why = "ss -l lists listening sockets and -p the process behind each; root sees them all [F34]." },
         ["orphan"] = new Check { id = "orphan", q = "Libraries that nothing needs are still installed. Which command removes them?", options = new[] { "sudo dnf autoremove", "kill -9 libmoss", "rpm -q libmoss" }, wrongWhy = new[] { "", "A library isn't a process.", "rpm -q only asks whether it is installed." }, why = "dnf autoremove removes packages installed only as dependencies that nothing needs [F28]." },

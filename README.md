@@ -36,7 +36,7 @@ The title screen says it in one line: you'll learn to find and fix a broken serv
 - The Package Bazaar: `rpm -q` and `rpm -qf`, then `dnf search`, `provides` and `history`, and `sudo dnf install`, `history undo` and `autoremove`
 - Each region ends with an **incident**: a unit has failed, the Goal box gives no steps, and you find out why and fix it yourself
 
-The help fades as you learn. The Goal box shows the whole command (and **Type it for me**) only the first time you need it; after that it shows the form (`sudo systemctl _____ UNIT`), and the command list (Q) only ever shows forms. A mistake stops the game with a card that says why, and the same idea comes back later as a question. Every end card (a region done, running out of memory, or quitting) lists what you can now do, what you missed with the right answer and why, a cheat sheet and what to play next.
+The help fades as you learn. The Goal box shows the whole command (and **Show me**) only the first time you need it; after that it shows the form (`sudo systemctl _____ UNIT`), and you put the command together yourself. A mistake stops the game with a card that says why, and the same idea comes back later as a question. Every end card (a region done, running out of memory, or quitting) lists what you can now do, what you missed with the right answer and why, a cheat sheet and what to play next.
 
 Every Linux and RHEL fact the game teaches is checked against docs.redhat.com or the man pages; see [`docs/facts.md`](docs/facts.md). The ability book links each command to its source.
 
@@ -46,15 +46,17 @@ Open `userland.html` in Chrome, Edge or Firefox. It's one offline file: no netwo
 
 **Your goal:** find nine commands, reach the Unit Vault, get the stuck service hungd running again, then fix the next failure on your own. Then clean up the Package Bazaar with `rpm` and `dnf`. A new game opens with a short welcome that says so. After that, the **Goal box** at the top always shows what to do next. A yellow marker shows where to go, and an arrow at the edge of the screen points the way when the spot is off screen. Each command you find comes with a short lesson: what the command does, then how to try it here.
 
-**Easy** (the default) puts the whole command in the Goal box the first time you need it, and its **Type it for me** button fills it into the prompt; after that the box shows only the command's form. Runaway programs only bump you, and they move slower. **Expert** (Settings → Difficulty) shows only the goal, and runaways cost memory. Both keep the lesson: the same fading, why cards, questions and end cards. You can also click or tap where you want to walk, and click a runaway to put its `kill` command in the prompt.
+**You never have to type.** Walk up to something and press E (or tap it), and the **command builder** opens: pick the command, then its form, then what it acts on (a file, a PID, a unit). Turn on **sudo** when it needs root. The real command line builds up as you choose, and runs when the last piece is picked. Some choices are wrong on purpose, as on a real machine. Typing still works for anyone who wants it (Enter).
+
+**Easy** (the default) puts the whole command in the Goal box the first time you need it, and its **Show me** button opens the builder with every piece already chosen; after that the box shows only the command's form. Runaway programs only bump you, and they move slower. **Expert** (Settings → Difficulty) shows only the goal, and runaways cost memory. Both keep the lesson: the same fading, why cards, questions and end cards. Movement goes one tile per press. Hold a direction to keep walking, click or tap where you want to go, or tap a thing to walk up to it and use it. The thing you'd use is labelled **E**.
 
 | Key | Does |
 | --- | --- |
-| Arrows / WASD | Move |
-| E | Use what you face (read, open, talk) |
-| Space | Open the prompt with `kill ` typed (after you find `kill`); add the PID |
-| Enter or / | Type a command; Tab completes, Up recalls |
-| Q or Tab | The command forms you know; pick one, then what it acts on (a file, a PID, a unit) |
+| Arrows / WASD | Move one tile per press (hold to keep walking) |
+| E | Use the thing next to you (open, talk), or build a command for it (a file, a lamp); anywhere else, open the builder |
+| Space | Build a `kill` (after you find `kill`): pick the form, then the PID |
+| Enter or / | Type a command instead, if you'd rather; Tab completes, Up recalls |
+| Q or Tab | The command builder: the commands you know, then the form, then what it acts on |
 | B | Your ability book (what each command does, with its doc link) |
 | H | A hint: a question, then a nudge, then the answer |
 | L | Light or dark |
@@ -63,9 +65,9 @@ Open `userland.html` in Chrome, Edge or Firefox. It's one offline file: no netwo
 
 | Input | How |
 | --- | --- |
-| Mouse | Click or tap where you want to walk; click a runaway to put its `kill` command in the prompt |
+| Mouse | Click or tap where you want to walk; click a thing to walk up to it and use it; click a runaway to build its `kill` |
 | Touch | An on-screen pad |
-| Gamepad | A uses, X picks a nearby PID to kill, Y opens the command forms, Start opens the menu |
+| Gamepad | A uses, X builds a `kill`, Y opens the command builder, Start opens the menu |
 
 Three save slots.
 
@@ -116,12 +118,12 @@ node tests/run-all.cjs world ui  # some groups
 | Group | Checks |
 | --- | --- |
 | `world` | The whole first region and the Unit Vault, start to finish, through the commands a player types, as they work on a real machine: `grep` needs a file, `./bridge.sh` after `chmod +x`, `sudo` for units, `ss -ltnp` to find the port's owner, forked copies with a parent and a process group; why cards on mistakes; the vault incident and its status-block question |
-| `guide` | Doing only what the Goal box says does **not** win: it stalls at the first command form used before, and the incidents give no steps. A player who fills in the forms finishes both regions and both incidents; Type it for me appears only the first time per form. Also the comeback (a miss returns as a question after the next goal, again after a wrong answer), the teaching end card after quitting and after running out of memory, the welcome, lessons, click to kill, click to walk, Easy and Expert |
+| `guide` | Doing only what the Goal box says does **not** win: it stalls at the first command form used before, and the incidents give no steps. A player who fills in the forms finishes both regions and both incidents, building every command in the builder with no typing; Show me appears only the first time per form. Also the comeback (a miss returns as a question after the next goal, again after a wrong answer), the teaching end card after quitting and after running out of memory, the welcome, lessons, click to kill, click to walk, Easy and Expert |
 | `bazaar` | The Package Bazaar start to finish through typed commands: rpm -q, rpm -qf, dnf search, `sudo dnf install` (with its dependency; without sudo it fails), history and undo, provides, kill splitting an orphan, autoremove, the lantern incident, the done card's `dnf history` question and saves |
 | `booth` | Attract screen, the booth route to the end card and its question, initials and the top 10, idle reset, the staff PIN |
-| `ui` | Keys, prompt (Tab, history), the command list of forms and its picker (cat FILE → README), bash and sudo errors, hint, book, menu, theme and motion that persist, reduced motion, saves across reloads |
+| `ui` | Keys, prompt (Tab, history), the command builder (E on a stone → cat → README; Q → command, form, Back, the sudo switch), bash and sudo errors, hint, book, menu, theme and motion that persist, reduced motion, saves across reloads |
 | `controls` | Every button on every screen clicked with the mouse (title, settings, menu, hint, book, the pad, dialogs, the command list, the done card's question, a question card, save (through the end card) and start over, booth end, staff and PIN), Esc on every screen, and the music and sound effects measured at the speakers |
-| `gamepad` | Stick, d-pad, A, B, X (pick a PID), Y and Start on a standard gamepad, plus Space (the prompt with `kill `) and Tab |
+| `gamepad` | Stick, d-pad, A, B, X (build a kill: form, then PID), Y and Start on a standard gamepad, plus Space (build a kill) and Tab |
 | `offline` | The CSP, no network, file size, and the QR codes against the reference encoder |
 | `sizes-dark`, `sizes-light` | 8 screen sizes from 390×844 to 2560×1440, every screen (the Bazaar's lair and done card, a question card, the end cards and an incident too), with and without the pad: nothing off the edge, clipped, too small or missing a glyph |
 
