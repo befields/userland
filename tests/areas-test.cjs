@@ -62,7 +62,7 @@ async function play(page) {
     for (const l of boss) s = await say(l);
     ok(s.aboss, `area ${n}: three hits break the boss`);
     await click(page, 'Continue'); s = await until(page, (q) => q.screen === 'done', `area ${n} card`, 4000);
-    ok(card.test(s.screenText) && s.screenText.includes('https://man7.org/linux/man-pages/'), `area ${n}: the card says what you can do now and links the real pages`);
+    ok(card.test(s.screenText) && /(^|\s)https:\/\/man7\.org\/linux\/man-pages\/man\d\/[\w.-]+\.html/.test(s.screenText), `area ${n}: the card says what you can do now and links the real pages`);
     if (s.checkId) { await cmd(page, { cmd: 'answer', n: 0 }); await pause(300); }
     await page.mouse.move(640, 400); for (let i = 0; i < 6; i++) { await page.mouse.wheel({ deltaY: 600 }); await pause(200); } // the buttons are at the bottom of a long card
     if (n < 10) await click(page, `On to area ${n + 1}`, { to: ['dialog', 'play'] }); else s = await click(page, 'Keep exploring', { to: 'play' });
