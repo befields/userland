@@ -7,8 +7,9 @@ Read `CONTRIBUTING.md` too; everything there applies. If the two ever disagree, 
 ## Project
 
 - Source: `game/` (Unity 6), `tools/` and `web/`.
-- `userland.html` is built by `node tools/build.mjs`, which needs the Unity editor. Commit it with any change to `game/`.
+- `userland.html` is built by `node tools/build.mjs`, which needs the Unity editor. Rebuild it and commit it with any change to `game/`; never edit it by hand.
 - CI can't rebuild the Unity player. It checks that `userland.html` and the maps match what the repository's tools produce.
+- What each test group checks, and how the game is made: `docs/development.md`.
 
 ```bash
 npm ci
