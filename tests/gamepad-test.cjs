@@ -1,4 +1,4 @@
-// The gamepad and the remaining keys (Space builds a kill, Tab opens the command builder). Headless Chrome has no
+// The gamepad and the remaining keys (Space uses, as E does; nothing opens a prompt). Headless Chrome has no
 // gamepad, so the page gets a standard-mapping pad through navigator.getGamepads, the API Unity reads.
 const L = require('./lib.cjs');
 const { ok, cmd, until } = L;
@@ -26,21 +26,18 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   await L.closeDialogs(page); await pause(200); s = await tap(9); ok(s.screen === 'menu', `gamepad: Start opens the menu (screen ${s.screen})`);
   s = await tap(1); ok(s.screen === 'play', 'gamepad: B goes back');
   s = await tap(1); ok(s.screen === 'play', 'gamepad: B in the world does nothing (no surprise menu)');
-  await cmd(page, { cmd: 'learn', value: 'cat,kill' }); await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 });
-  s = await tap(0); s = await until(page, (q) => q.screen === 'ring', 'A opens the builder', 3000); ok(s.ringTitle.includes('README') && s.ring.includes('cat'), 'gamepad: A next to a stone opens the builder aimed at it');
-  await L.click(page, 'cat'); s = await L.click(page, 'README', { to: 'dialog' }); ok(s.dialogTitle === 'README', 'gamepad: cat, then README, reads it');
+  await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 });
+  s = await tap(0); s = await until(page, (q) => q.screen === 'ring', 'A opens the plate', 3000); ok(s.ringTitle === 'README', 'gamepad: A next to a stone opens its lock plate');
+  s = await tap(0); s = await until(page, (q) => q.screen === 'dialog', 'README', 3000); ok(s.dialogTitle === 'README', 'gamepad: A presses the focused button (Read it)');
   const before = s.dialogText; s = await tap(0); ok(s.screen === 'play' || s.dialogText !== before, 'gamepad: A advances the dialog'); await L.closeDialogs(page);
-  await cmd(page, { cmd: 'teleport', x: 39, y: 28 }); await pause(500);
-  s = await tap(2); ok(s.screen === 'ring' && s.ring.includes('kill PID') && s.ring.includes('kill -9 PID'), `gamepad: X builds a kill: which form? (${s.ring.join(' ')})`);
-  s = await L.click(page, 'kill PID'); ok(s.screen === 'ring' && s.ring.filter((x) => /^\d+$/.test(x)).length >= 1, `then which PID, from the processes nearby (${s.ring.join(' ')})`);
-  s = await tap(1); ok(s.screen === 'play', 'gamepad: B closes it');
-  s = await tap(3); ok(s.screen === 'ring', 'gamepad: Y opens the command list');
-  s = await tap(1); ok(s.screen === 'play', 'gamepad: B closes the command list');
+  await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 });
+  s = await tap(0); await until(page, (q) => q.screen === 'ring', 'plate again', 3000); s = await tap(1); ok(s.screen === 'play', 'gamepad: B closes the plate');
+  s = await tap(2); ok(s.screen === 'play', 'gamepad: X does nothing (no command builder)');
+  s = await tap(3); ok(s.screen === 'play', 'gamepad: Y does nothing (no command list)');
   // keys not covered elsewhere
-  await page.keyboard.press('Space'); await pause(400); s = await cmd(page, { cmd: 'noop' }); ok(s.screen === 'ring' && s.ring.includes('kill PID') && !s.promptOpen, `keyboard: Space builds a kill in the builder, no typing (${s.screen} ${s.ring.join(' ')})`);
+  await page.keyboard.press('Space'); s = await until(page, (q) => q.screen === 'ring', 'Space uses', 3000); ok(s.ringTitle === 'README' && !s.promptOpen, 'keyboard: Space uses what is in front, as E does');
   await page.keyboard.press('Escape'); await pause(300);
-  await page.keyboard.press('Tab'); await pause(300); s = await cmd(page, { cmd: 'noop' }); ok(s.screen === 'ring', 'keyboard: Tab opens the command builder');
-  await page.keyboard.press('Escape'); await pause(300);
-  await page.keyboard.press('Slash'); await pause(300); s = await cmd(page, { cmd: 'noop' }); ok(s.promptOpen, 'keyboard: / opens the prompt');
+  await page.keyboard.press('Tab'); await pause(300); s = await cmd(page, { cmd: 'noop' }); ok(s.screen === 'play', 'keyboard: Tab opens nothing');
+  await page.keyboard.press('Slash'); await pause(300); s = await cmd(page, { cmd: 'noop' }); ok(!s.promptOpen && s.screen === 'play', 'keyboard: / opens no prompt (nothing to type)');
   L.clean(page, 'gamepad'); await b.close(); L.done();
 })().catch((e) => { console.error(e.message); process.exit(1); });

@@ -204,3 +204,25 @@ Button:active { background-color: var(--accent); color: var(--bg); }
 .light .wlabel.use { color: rgb(255, 255, 255); }
 .ringline { font-size: 18px; color: var(--accent); background-color: rgba(0, 0, 0, 0.22); border-radius: 8px; padding: 6px 10px; margin: 4px 0 6px 0; white-space: normal; }
 .light .ringline { background-color: rgba(0, 0, 0, 0.06); }
+
+/* ---------- Inside Linux: the lock plate ---------- */
+.platerow { flex-direction: row; align-items: center; margin: 2px 0; padding: 2px 6px; border-radius: 8px; }
+.platerow.you { background-color: rgba(255, 210, 90, 0.14); }
+.platename { width: 190px; font-size: 16px; white-space: normal; }
+.platecol { width: 64px; font-size: 13px; color: var(--muted); -unity-text-align: middle-center; }
+.lock { width: 56px; height: 40px; margin: 3px 4px; font-size: 20px; -unity-text-align: middle-center; border-radius: 8px; border-width: 1px; border-color: var(--line); -unity-font-definition: resource("Fonts/RedHatMono-Bold"); }
+Button.lock { border-color: var(--accent); }
+.lock.on { background-color: rgba(70, 200, 130, 0.25); border-color: rgb(70, 200, 130); color: rgb(150, 240, 190); }
+.light .lock.on { background-color: rgba(30, 140, 80, 0.14); color: rgb(20, 110, 60); }
+.light .platerow.you { background-color: rgba(200, 140, 0, 0.12); }
+.platemsg { margin: 8px 0 4px 0; white-space: normal; }
+.platename { flex-direction: row; align-items: center; }
+.youbadge { margin-left: 8px; padding: 1px 6px; font-size: 12px; border-radius: 6px; background-color: rgb(255, 210, 90); color: rgb(30, 24, 10); -unity-font-style: bold; }
+Button.lock { background-color: rgba(80, 200, 230, 0.22); color: var(--accent); border-width: 2px; }
+Button.lock:hover, Button.lock:focus { background-color: rgba(80, 200, 230, 0.45); }
+.platedo { margin: 0 0 8px 0; padding: 8px 10px; border-radius: 8px; border-left-width: 4px; border-color: var(--accent); background-color: rgba(80, 200, 230, 0.10); }
+.platedo-h { font-size: 13px; color: var(--accent); -unity-font-style: bold; }
+.platedo-t { font-size: 17px; white-space: normal; -unity-font-style: bold; }
+.platekey { margin-top: 4px; white-space: normal; }
+.light .platedo { background-color: rgba(0, 110, 150, 0.08); }
+.light Button.lock { background-color: rgba(0, 110, 150, 0.12); }

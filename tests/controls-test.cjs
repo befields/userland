@@ -64,33 +64,30 @@ const esc = async (page) => { await page.keyboard.press('Escape'); await pause(3
   await cmd(page, { cmd: 'teleport', x: 41, y: 37 }); await pause(200); let y0 = (await L.state(page)).y; s = await pad('#pad-up', 600); ok(s.y < y0, 'pad: holding up walks up');
   y0 = s.y; s = await pad('#pad-down', 600); ok(s.y > y0, 'pad: holding down walks down');
   await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 }); await pause(200);
-  await cmd(page, { cmd: 'learn', value: 'cat' });
-  s = await click(page, 'Use'); s = await until(page, (q) => q.screen === 'ring', 'Use opens the builder', 3000); ok(s.ringTitle.includes('README'), 'pad: Use opens the builder aimed at the stone in front');
-  await click(page, 'cat'); s = await click(page, 'README'); s = await until(page, (q) => q.screen === 'dialog', 'cat README', 3000); ok(s.dialogTitle === 'README', 'builder: cat, then README, reads the stone');
+  s = await click(page, 'Use'); s = await until(page, (q) => q.screen === 'ring', 'Use opens the plate', 3000); ok(s.ringTitle === 'README', 'pad: Use opens the lock plate of the stone in front');
+  s = await click(page, 'Read it'); s = await until(page, (q) => q.screen === 'dialog', 'README', 3000); ok(s.dialogTitle === 'README', 'plate: Read it reads the stone');
   const before = s.dialogText; s = await click(page, /^(OK|Next)$/); ok(s.screen === 'play' || s.dialogText !== before, 'dialog: the OK/Next button advances the dialog');
   await closeDialogs(page);
   await cmd(page, { cmd: 'flag', value: 'nothing' }); await pause(200);
-  await cmd(page, { cmd: 'learn', value: 'cat' }); await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 });
-  s = await click(page, 'Cmds'); ok(s.screen === 'ring', 'pad: Cmds opens the command list');
-  s = await click(page, 'pwd'); s = await until(page, (q) => q.console.includes('/home/you'), 'pwd from the list', 3000); ok(s.screen === 'play', 'command list: clicking pwd runs it and closes the list');
-  await click(page, 'Cmds'); s = await click(page, 'Close'); ok(s.screen === 'play', 'command list: Close closes it');
-  await click(page, 'Cmds'); s = await esc(page); ok(s.screen === 'play', 'command list: Esc closes it');
-  s = await click(page, 'Type'); ok(s.promptOpen, 'pad: Type opens the prompt');
-  await esc(page); await cmd(page, { cmd: 'pad', value: 'off' });
+  await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 });
+  ok(!(await L.buttons(page)).some((x) => x.t === 'Cmds' || x.t === 'Type'), 'pad: no command or typing buttons (nothing to type)');
+  await click(page, 'Use'); s = await click(page, 'Close'); ok(s.screen === 'play', 'plate: Close closes it');
+  await click(page, 'Use'); s = await esc(page); ok(s.screen === 'play', 'plate: Esc closes it');
+  await cmd(page, { cmd: 'pad', value: 'off' });
 
   // ---- sound effects ----
   await click(page, 'Menu'); await click(page, 'Settings'); await row(3); await click(page, 'Back'); await click(page, 'Resume');
   ok((await level(page, 400)) < 0.005, 'with music off the world is quiet');
   await cmd(page, { cmd: 'face', n: 2 }); await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 });
-  const fx = level(page, 700); await page.keyboard.press('KeyE'); ok((await fx) > 0.02, 'a sound effect plays when you use something (E opens the builder with a blip)'); await esc(page);
+  const fx = level(page, 700); await page.keyboard.press('KeyE'); ok((await fx) > 0.02, 'a sound effect plays when you use something (E opens the plate with a blip)'); await esc(page);
   await closeDialogs(page);
   await click(page, 'Menu'); await click(page, 'Settings'); await row(3); await click(page, 'Back'); await click(page, 'Resume');
 
   // ---- region done card ----
-  await cmd(page, { cmd: 'screen', value: 'done' }); s = await L.state(page); ok(s.checkId === 'status' && s.checkOptions.length >= 3, 'done card: a question about a real systemctl status block');
+  await cmd(page, { cmd: 'screen', value: 'done' }); s = await L.state(page); ok(s.checkId === 'plate' && s.checkOptions.length >= 3, 'done card: a question about reading a real lock plate (ls -l)');
   s = await click(page, s.checkOptions[0]); ok(s.screen === 'done' && s.cardText.length > 0, 'done card: clicking an answer says right or not, and why');
   s = await click(page, 'Keep exploring'); ok(s.screen === 'play', 'done card: Keep exploring returns to the game');
-  await cmd(page, { cmd: 'screen', value: 'check:grepfile' }); s = await L.state(page); ok(s.screen === 'check' && s.checkId === 'grepfile', 'a check card opens');
+  await cmd(page, { cmd: 'screen', value: 'check:least' }); s = await L.state(page); ok(s.screen === 'check' && s.checkId === 'least', 'a check card opens');
   s = await click(page, s.checkOptions[0]); s = await click(page, 'Back to the game'); ok(s.screen === 'play', 'check card: answer, then Back to the game');
 
   // ---- save, title, continue, start over ----
@@ -124,7 +121,7 @@ const esc = async (page) => { await page.keyboard.press('Escape'); await pause(3
   await bp.keyboard.down('Control'); await bp.keyboard.down('Alt'); await pause(150); await bp.keyboard.down('KeyS'); await pause(150); await bp.keyboard.up('KeyS'); await bp.keyboard.up('Alt'); await bp.keyboard.up('Control');
   s = await until(bp, (q) => q.screen === 'pin', 'PIN pad after Ctrl+Alt+S', 4000); ok(s.screen === 'pin', 'Ctrl+Alt+S asks for the PIN once one is set');
   for (const d of '1111') await click(bp, d, { wait: 150 }); s = await click(bp, 'OK'); ok(s.screen === 'pin', 'pin pad: a wrong PIN stays on the pad');
-  await click(bp, 'Del'); for (const d of '2468') await click(bp, d, { wait: 150 }); s = await click(bp, 'OK'); ok(s.screen === 'staff', 'pin pad: the right PIN opens the staff menu');
+  await click(bp, 'Del'); for (const d of '2468') await click(bp, d, { wait: 150 }); s = await click(bp, 'OK'); ok(s.screen === 'staff', `pin pad: the right PIN opens the staff menu (${s.screen}: ${(s.screenText || '').slice(0, 80)})`);
   s = await click(bp, "Clear today's top 10"); const b2 = JSON.parse(await bp.evaluate(() => localStorage.getItem('userland-booth'))); ok(b2.rows.length === 0, "staff: Clear today's top 10 empties the board");
   s = await click(bp, /^Sound: /); ok(!s.music && !s.sfx, 'staff: the Sound button turns sound off');
   s = await click(bp, /^Sound: /); ok(s.music && s.sfx, 'staff: the Sound button turns it back on');

@@ -728,6 +728,7 @@ public sealed partial class Game
     // ---------- hints: a question, a nudge, then the answer (the answer fades like the Goal box) ----------
     public (string q, string nudge, string answer) NextHint()
     {
+        if (InsideLinux) return A1Hint();
         if (!Has("cat")) return ("What's that glowing thing next to you?", "Walk onto it to pick it up.", "Step right onto the glowing item: that's cat.");
         if (!Flag("read:README")) return ("What does the stone next to you say?", "Stand by it and press E, or type cat.", "cat README");
         if (!Has("kill")) return ("How will you stop runaway processes?", "There's a package in the clearing.", "Open the package east of the README: it holds kill.");

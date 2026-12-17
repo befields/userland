@@ -182,6 +182,13 @@ public static class Content
     };
 
     // The three facts on the end card, with their doc links (QR shows the first).
+    // Area 1 of Inside Linux [P1-P5]
+    public static readonly (string text, string url)[] DebriefA1 =
+    {
+        ("Linux uses one row of a file's plate for you: the owner's, else the group's, else everyone's.", "https://man7.org/linux/man-pages/man7/path_resolution.7.html"),
+        ("Each row has read (r), write (w) and run (x); a file runs only if your row has x.", "https://man7.org/linux/man-pages/man1/chmod.1.html"),
+        ("chmod u+x, g+x and o+x open the run lock for the owner, the group or everyone else.", "https://man7.org/linux/man-pages/man1/chmod.1.html"),
+    };
     public static readonly (string text, string url)[] Debrief =
     {
         ("Hidden files start with a dot; ls -a shows them.", "https://man7.org/linux/man-pages/man1/ls.1.html"),
@@ -198,12 +205,24 @@ public static class Content
 
 
     // ---------- what you'll learn: the title screen, each region's opening card, and the README ----------
-    public static readonly string[] LearnTitle =
+    public static string[] LearnTitle => Game.InsideLinux ? LearnA1 : LearnOld;
+    static readonly string[] LearnA1 =
+    {
+        "You'll learn who can use a file on Linux: read a file's lock plate, and open only the lock that's needed.",
+        "Coming next: processes, services and packages, each in its own area.",
+    };
+    static readonly string[] LearnOld =
     {
         "You'll learn to find and fix a broken service on Linux: read its status and its log, find what holds its port, and start it again.",
         "On the way: files and hidden files, processes and signals, scripts, and RPM packages with dnf.",
     };
-    public static readonly (string region, string[] lines)[] Objectives =
+    public static (string region, string[] lines)[] Objectives => Game.InsideLinux ? ObjA1 : ObjOld;
+    static readonly (string region, string[] lines)[] ObjA1 =
+    {
+        ("Home", new[] { "Read a file's lock plate: owner, group, everyone.", "Open only the lock that's needed.", "Fix a Permission denied on your own." }),
+        ("The Unit Vault", new string[0]), ("The Package Bazaar", new string[0]),
+    };
+    static readonly (string region, string[] lines)[] ObjOld =
     {
         ("Home", new[] { "Read files with cat and find hidden ones with ls -a.", "Stop a process by its PID with kill, and stop a whole family of copies.", "Make a script executable with chmod +x and run it with ./" }),
         ("The Unit Vault", new[] { "Check a unit with systemctl status and change it with sudo systemctl.", "Read why a unit failed with journalctl -u.", "Find what holds a port with sudo ss -ltnp, then fix the service on your own." }),
@@ -254,6 +273,11 @@ public static class Content
     public sealed class Miss { public string what, right, why, check; }
     public static readonly Dictionary<string, Miss> Misses = new()
     {
+        ["too-much"] = new Miss { what = "You opened everyone's run lock when a smaller one was enough.", right = "the owner's (u+x) or the group's (g+x) run lock", why = "It works, but now everyone can run it. Open the smallest lock that works [P4].", check = "least" },
+        ["write-not-run"] = new Miss { what = "You opened a read or write lock to run a file.", right = "the run lock (x)", why = "Read lets you look inside and write lets you change it; only x lets you run it [P2, P3].", check = "x-run" },
+        ["owner-row"] = new Miss { what = "You opened the group's lock on a file you own.", right = "your own row's lock (u+x)", why = "When you own a file, only the owner row counts, whatever the group row says [P1].", check = "rows" },
+        ["wrong-row"] = new Miss { what = "You picked the wrong row of the gate's plate.", right = "the group row", why = "You aren't the owner, but you're in the group, so the group row counts [P1].", check = "group-row" },
+        ["cause"] = new Miss { what = "You guessed the cause before reading the clues.", right = "the group row has no run lock", why = "The team board says your teammate is in web, and the plate shows the group row has no x [P1, P2].", check = "least" },
         ["term-caught"] = new Miss { what = "You sent TERM to a process that catches it.", right = "kill -9 PID", why = "TERM is a request, and a process may catch it. KILL (-9) can't be caught or ignored [F8].", check = "term" },
         ["fork-child"] = new Miss { what = "You stopped a copy while its parent was still forking.", right = "kill PARENT, or kill -- -PGID", why = "The parent forks a new copy for each one you stop. Stop the parent, or signal the whole process group at once [F31].", check = "fork" },
         ["kill-nopid"] = new Miss { what = "You ran kill with no PID.", right = "kill PID", why = "kill needs to know which process: give it the PID [F7].", check = "nopid" },
@@ -272,6 +296,18 @@ public static class Content
     public sealed class Check { public string id, q, block, why; public string[] options, wrongWhy; }
     public static readonly Dictionary<string, Check> Checks = new()
     {
+        ["plate"] = new Check { id = "plate", q = "This is a script's plate. Can someone in its group change it?", block = "-rwxr-x---  you  web  build.sh",
+            options = new[] { "No: the group can read and run it, not write", "Yes: the group row is rwx", "No: only the owner can even read it" },
+            wrongWhy = new[] { "", "rwx is the owner's row. The group's row is r-x.", "The group row has r: the group can read it." }, why = "The rows are owner, group, everyone, three letters each [P1, P2]." },
+        ["least"] = new Check { id = "least", q = "Someone in your group needs to run your script. Which lock do you open?",
+            options = new[] { "The group's run lock (g+x)", "Everyone's run lock (o+x)", "The group's write lock (g+w)" },
+            wrongWhy = new[] { "", "That works, but everyone else can run it too.", "Write lets them change it, not run it." }, why = "Open the smallest lock that works [P4]." },
+        ["x-run"] = new Check { id = "x-run", q = "Which lock lets you run a script?",
+            options = new[] { "Run (x)", "Write (w)", "Read (r)" }, wrongWhy = new[] { "", "Write lets you change it.", "Read lets you look inside." }, why = "A file runs only if your row has x; otherwise: Permission denied [P2, P3]." },
+        ["rows"] = new Check { id = "rows", q = "You own a file. Which row of its plate decides what you can do?",
+            options = new[] { "The owner row", "The group row", "Every row that's open" }, wrongWhy = new[] { "", "The group row is for group members who aren't the owner.", "Linux uses exactly one row." }, why = "Owner first, then group, then everyone; only one row counts [P1]." },
+        ["group-row"] = new Check { id = "group-row", q = "You aren't a file's owner, but you're in its group. Which row counts?",
+            options = new[] { "The group row", "The owner row", "Everyone's row" }, wrongWhy = new[] { "", "That row is for the owner only.", "Everyone's row is for people in neither." }, why = "Owner first, then group, then everyone [P1]." },
         ["term"] = new Check { id = "term", q = "PID 4242 caught TERM and is still running. Which command stops it?", options = new[] { "kill -9 4242", "kill 4242", "sudo systemctl stop 4242" }, wrongWhy = new[] { "", "That sends TERM again, and it catches TERM.", "systemctl works on units, not PIDs." }, why = "KILL (-9) can't be caught or ignored [F8]." },
         ["fork"] = new Check { id = "fork", q = "PID 812 keeps forking copies. Every copy is in process group 812. Which command stops them all at once?", options = new[] { "kill -- -812", "kill -812", "kill 812" }, wrongWhy = new[] { "", "kill reads a bare -812 as a signal, not a group.", "That stops the parent; its copies keep running, adopted by PID 1." }, why = "A negative PID after -- names a process group: every process in it gets the signal [F31]." },
         ["nopid"] = new Check { id = "nopid", q = "Which command asks process 950 to stop?", options = new[] { "kill 950", "kill", "stop 950" }, wrongWhy = new[] { "", "kill with no PID doesn't know which process to signal.", "There's no stop command; kill sends the signal." }, why = "kill PID sends TERM to that process [F7]." },
@@ -296,6 +332,9 @@ public static class Content
     // ---------- the end card: what you can now do, keyed by the command forms you used ----------
     public static readonly (string key, string line)[] CanNow =
     {
+        ("perm-owner", "read a file's lock plate: owner, group, everyone; read, write, run"), ("perm-denied", "tell why you get Permission denied on a file that isn't yours"),
+        ("perm-x", "make a script runnable for its owner (chmod u+x)"), ("perm-order", "tell which row counts for you: owner, else group, else everyone"),
+        ("perm-group", "give your group the run lock and nothing more (chmod g+x)"), ("inc-a1", "fix a teammate's Permission denied on your own"),
         ("cat", "read a file with cat FILE"), ("ls -a", "show hidden files with ls -a"), ("kill", "stop a process by its PID with kill"),
         ("kill -9", "stop a process that ignores TERM with kill -9"), ("kill group", "stop a whole process group with kill -- -PGID"),
         ("chmod +x", "make a script executable with chmod +x"), ("./", "run a script by its path, ./SCRIPT"), ("grep", "search files for a word with grep WORD FILE"),
@@ -309,5 +348,5 @@ public static class Content
     public const string NextGame = "Next in the arcade: Command Quest, everyday Linux commands with the right flags in a real terminal.";
     public const string DocsUrl = "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/administer-managing_system_services_with_systemctl";
 
-    public static string Clean(string s) => System.Text.RegularExpressions.Regex.Replace(s, @"\s*\[F\d+(, F\d+)*\]", "");
+    public static string Clean(string s) => System.Text.RegularExpressions.Regex.Replace(s, @"\s*\[[FP]\d+(, [FP]\d+)*\]", "");
 }

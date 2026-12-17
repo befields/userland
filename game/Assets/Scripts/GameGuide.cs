@@ -29,6 +29,7 @@ public sealed partial class Game
 
     public Goal CurrentGoal()
     {
+        if (InsideLinux) return A1Goal();
         if (!Has("cat")) return G("get-cat", "Pick up your first command", "Walk onto the glowing item just to your right.", null, null,
             "In Linux you do things with commands. Here, every command you find is a tool that opens a new part of the map.", x: 38, y: 39);
         if (!Flag("read:README")) return G("read-readme", "Read the stone", "Stand next to the stone and press E (or tap it). Pick cat, then README.", "cat README", "cat",
@@ -164,6 +165,7 @@ public sealed partial class Game
     void UpdateGuide()
     {
         if (!guideBuilt) return;
+        A1Tick();
         bool inPlay = screen is "play" or "dialog" or "ring";
         var g = CurrentGoal();
         goalBox.style.display = inPlay ? DisplayStyle.Flex : DisplayStyle.None;
@@ -246,6 +248,16 @@ public sealed partial class Game
     // ---------- welcome and lessons ----------
     void Welcome()
     {
+        if (InsideLinux)
+        {
+            DialogLines("Welcome to Userland", new[]
+            {
+                "You are a brand-new process: a program that just started on a Linux computer. The computer is drawn as a map. This is home.",
+                "Here you'll learn who can use a file. Every file has a lock plate: who owns it, and who can read, change or run it.",
+                "The Goal box at the top says what to do next. Move with the arrows or WASD (one press, one step), or tap where you want to go. Walk up to something and press E, or tap it.",
+            });
+            return;
+        }
         DialogLines("Welcome to Userland", new[]
         {
             "You are a brand-new process: a program that has just started running on a Linux computer. The computer is drawn as a map, and every folder is a place you can walk to.",
@@ -360,7 +372,8 @@ public sealed partial class Game
     {
         var can = Content.CanNow.Where(x => Flag("used:" + x.key)).Select(x => x.line).ToList();
         Lbl("You can now…", "h3", c);
-        if (can.Count == 0) Lbl("• say what a process is: a running program with a number, its PID. Next time: " + Content.Objectives[0].lines[0], "p", c);
+        if (can.Count == 0 && InsideLinux) Lbl("• say that every file has an owner, a group and a lock plate. Next time: read the README stone.", "p", c);
+        else if (can.Count == 0) Lbl("• say what a process is: a running program with a number, its PID. Next time: " + Content.Objectives[0].lines[0], "p", c);
         foreach (var l in can.Skip(Mathf.Max(0, can.Count - 3))) Lbl("• " + l, "p", c);
         var misses = S.flags.Where(f => f.StartsWith("miss:")).Select(f => f.Substring(5)).Where(Content.Misses.ContainsKey).ToList();
         var missedQs = S.flags.Where(f => f.StartsWith("missq:")).Select(f => f.Substring(6)).Where(Content.Checks.ContainsKey).ToList();
@@ -370,6 +383,7 @@ public sealed partial class Game
         var sheet = Content.Abilities.Where(a => Has(a.id)).Select(a => a.syntax).ToList();
         if (sheet.Count > 0) { Lbl("Cheat sheet", "h3", c); Lbl(string.Join("\n", sheet), "p mono block", c); }
         Lbl("Go deeper", "h3", c);
+        if (InsideLinux) Lbl("ls -l shows a file's plate · man chmod · man 7 path_resolution · the RHEL 10 docs at docs.redhat.com", "p", c); else
         Lbl((region == 2 ? "man rpm · man dnf · " : "man kill · man systemctl · man journalctl · man ss · ") + "the RHEL 10 docs at docs.redhat.com", "p", c);
         Lbl(Content.NextGame, "p", c);
     }

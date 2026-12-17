@@ -21,59 +21,60 @@
 
 ## What it is
 
-You are a freshly started process in someone's home directory. Commands are your tools: each one you find opens new ground. `cat` reads the stones, `kill` stops runaway processes, `ls -a` shows the hidden path, `chmod +x` and `./bridge.sh` raise a bridge, and `cd` takes you back to places you've been.
+**Inside Linux.** You walk around inside a Linux system, and Linux ideas are things you can touch. Nothing is typed. The game is built one area at a time; Area 1 is ready.
 
-The first dungeon is the Unit Vault (systemd): start units with `sudo systemctl`, read why one failed in its journal, find what holds hungd's port with `sudo ss -ltnp` and start it again. Then an incident: another unit fails and nobody says how to fix it. Then the Package Bazaar (`/usr`) opens: ask the RPM database what is installed with `rpm`, then find, install, undo and clean up packages with `sudo dnf`, until `dnf autoremove` clears the hydra of orphaned libraries, and a last incident to fix on your own. See [`docs/region-2-bazaar.md`](docs/region-2-bazaar.md).
+**Area 1, Home: who can use a file.** Every file wears a lock plate: three rows (the owner, the file's group, everyone else) of three locks (read, write, run). Read the README, find that root's chest won't open for you, open the smallest lock that lets you run your own `door.sh`, then fix a teammate's script during an incident with no steps given, and pass the gardeners' gate by working out which row is yours. Each plate shows the real `ls -l` line, and each lock you open shows the real `chmod` command.
 
-Adventure · Linux, RHEL · 20+ minutes · 1 player · keyboard, mouse, touch or gamepad.
+Area 2 (the garden: processes) is being built. The earlier command-line regions (the Unit Vault and the Package Bazaar) are still in the code but walled off; see [`docs/inside-linux-plan.md`](docs/inside-linux-plan.md).
+
+Adventure · Linux, RHEL · about 10 minutes for Area 1 · 1 player · keyboard, mouse, touch or gamepad.
 
 ## What you'll learn
 
-The title screen says it in one line: you'll learn to find and fix a broken service on Linux, by reading its status and its log, finding what holds its port, and starting it again. Each region opens with what you'll learn there.
+The title screen says it in one line: who can use a file on Linux.
 
-- Home: read files with `cat` and find hidden ones with `ls -a`; stop a process by its PID with `kill`, and a whole family of forked copies (the parent, or the group with `kill -- -PGID`); make a script executable with `chmod +x` and run it with `./bridge.sh`; search files with `grep WORD FILE`, `grep WORD *` or a pipe
-- The Unit Vault (systemd): check a unit with `systemctl status`, change it with `sudo systemctl start|restart`, read why it failed with `journalctl -u`, find what holds a port with `sudo ss -ltnp`; TERM can be caught, KILL can't
-- The Package Bazaar: `rpm -q` and `rpm -qf`, then `dnf search`, `provides` and `history`, and `sudo dnf install`, `history undo` and `autoremove`
-- Each region ends with an **incident**: a unit has failed, the Goal box gives no steps, and you find out why and fix it yourself
+- A file has an owner and a group, and `ls -l` shows its mode, such as `-rwxr-x---`
+- Linux checks one row: the owner's if you own the file, else the group's if you're in its group, else everyone's
+- Read, write and run are separate locks; running a script needs its run lock (`chmod u+x`, `g+x`, `o+x`)
+- Open the smallest lock that works: everyone's run lock also works, and counts as a mistake
+- The area ends with an **incident**: a teammate gets Permission denied, the Goal box gives no steps, and you find out why from the clues
 
-The help fades as you learn. The Goal box shows the whole command (and **Show me**) only the first time you need it; after that it shows the form (`sudo systemctl _____ UNIT`), and you put the command together yourself. A mistake stops the game with a card that says why, and the same idea comes back later as a question. Every end card (a region done, running out of memory, or quitting) lists what you can now do, what you missed with the right answer and why, a cheat sheet and what to play next.
+A wrong lock or answer says why on the plate, and the same idea comes back later as a question. The end card lists what you can now do, what you missed with the right answer and why, the real commands and where they're documented.
 
-Every Linux and RHEL fact the game teaches is checked against docs.redhat.com or the man pages; see [`docs/facts.md`](docs/facts.md). The ability book links each command to its source.
+Every Linux fact the game teaches is checked against the man pages; see [`docs/facts.md`](docs/facts.md). The ability book lists each idea with its real `chmod` line.
 
 ## How to play
 
 Open `userland.html` in Chrome, Edge or Firefox. It's one offline file: no network, no install.
 
-**Your goal:** find nine commands, reach the Unit Vault, get the stuck service hungd running again, then fix the next failure on your own. Then clean up the Package Bazaar with `rpm` and `dnf`. A new game opens with a short welcome that says so. After that, the **Goal box** at the top always shows what to do next. A yellow marker shows where to go, and an arrow at the edge of the screen points the way when the spot is off screen. Each command you find comes with a short lesson: what the command does, then how to try it here.
+**Your goal:** get through Area 1, Home. A new game opens with a short welcome. After that, the **Goal box** at the top always shows what to do next, a yellow marker shows where to go, and an arrow at the edge of the screen points the way when the spot is off screen.
 
-**You never have to type.** Walk up to something and press E (or tap it), and the **command builder** opens: pick the command, then its form, then what it acts on (a file, a PID, a unit). Turn on **sudo** when it needs root. The real command line builds up as you choose, and runs when the last piece is picked. Some choices are wrong on purpose, as on a real machine. Typing still works for anyone who wants it (Enter).
+**You never type.** Walk up to a stone, chest or sign and press E or Space (or tap it), and its lock plate opens. Click a shut lock (`-`) to open it, or pick an answer. Movement goes one tile per press; hold a direction to keep walking, click or tap where you want to go, or tap a thing to walk up to it and use it. The thing you'd use is labelled **E**.
 
-**Easy** (the default) puts the whole command in the Goal box the first time you need it, and its **Show me** button opens the builder with every piece already chosen; after that the box shows only the command's form. Runaway programs only bump you, and they move slower. **Expert** (Settings → Difficulty) shows only the goal, and runaways cost memory. Both keep the lesson: the same fading, why cards, questions and end cards. Movement goes one tile per press. Hold a direction to keep walking, click or tap where you want to go, or tap a thing to walk up to it and use it. The thing you'd use is labelled **E**.
+**Easy** (the default) and **Expert** (Settings → Difficulty) teach the same way: why on the plate, questions later, the teaching end card.
 
 | Key | Does |
 | --- | --- |
 | Arrows / WASD | Move one tile per press (hold to keep walking) |
-| E | Use the thing next to you (open, talk), or build a command for it (a file, a lamp); anywhere else, open the builder |
-| Space | Build a `kill` (after you find `kill`): pick the form, then the PID |
-| Enter or / | Type a command instead, if you'd rather; Tab completes, Up recalls |
-| Q or Tab | The command builder: the commands you know, then the form, then what it acts on |
-| B | Your ability book (what each command does, with its doc link) |
+| E or Space | Use the thing next to you: open its lock plate, read it, talk |
+| Enter | Press the focused button on a plate or card |
+| B | Your ability book (each idea with its real command) |
 | H | A hint: a question, then a nudge, then the answer |
 | L | Light or dark |
 | M | Pause motion |
-| Esc | Menu |
+| Esc | Close a plate, or the menu |
 
 | Input | How |
 | --- | --- |
-| Mouse | Click or tap where you want to walk; click a thing to walk up to it and use it; click a runaway to build its `kill` |
+| Mouse | Click or tap where you want to walk; click a thing to walk up to it and use it; click a lock to open it |
 | Touch | An on-screen pad |
-| Gamepad | A uses, X builds a `kill`, Y opens the command builder, Start opens the menu |
+| Gamepad | A uses and presses the focused button, B closes, Start opens the menu |
 
 Three save slots.
 
 ### Booth mode
 
-`userland.html?booth` (or the **Userland Booth** launcher) runs a 3-minute route for events: an attract screen, then cat, kill, ls -a and the forking copies (with the same why cards), then an end card with one question about what you played, a short recap and today's top 10. It goes back to the attract screen after a minute without input and saves no games. **Ctrl+Alt+S** opens the staff menu (reset the board, set a 4-digit PIN, leave booth mode).
+`userland.html?booth` (or the **Userland Booth** launcher) runs a 3-minute route for events: an attract screen, then Area 1 (README, root's chest, door.sh, the incident and the gate, with the same why messages), then an end card with one question about what you played, a short recap and today's top 10. It goes back to the attract screen after a minute without input and saves no games. **Ctrl+Alt+S** opens the staff menu (reset the board, set a 4-digit PIN, leave booth mode).
 
 ## Screenshots
 
@@ -111,21 +112,21 @@ node tools/build.mjs --linux    # also the native Linux build in build/linux/
 ## Test
 
 ```bash
-node tests/run-all.cjs           # every group (10), one at a time
-node tests/run-all.cjs world ui  # some groups
+node tests/run-all.cjs           # every group (8), one at a time
+node tests/run-all.cjs area1 ui  # some groups
 ```
 
 | Group | Checks |
 | --- | --- |
-| `world` | The whole first region and the Unit Vault, start to finish, through the commands a player types, as they work on a real machine: `grep` needs a file, `./bridge.sh` after `chmod +x`, `sudo` for units, `ss -ltnp` to find the port's owner, forked copies with a parent and a process group; why cards on mistakes; the vault incident and its status-block question |
-| `guide` | Doing only what the Goal box says does **not** win: it stalls at the first command form used before, and the incidents give no steps. A player who fills in the forms finishes both regions and both incidents, building every command in the builder with no typing; Show me appears only the first time per form. Also the comeback (a miss returns as a question after the next goal, again after a wrong answer), the teaching end card after quitting and after running out of memory, the welcome, lessons, click to kill, click to walk, Easy and Expert |
-| `bazaar` | The Package Bazaar start to finish through typed commands: rpm -q, rpm -qf, dnf search, `sudo dnf install` (with its dependency; without sudo it fails), history and undo, provides, kill splitting an orphan, autoremove, the lantern incident, the done card's `dnf history` question and saves |
-| `booth` | Attract screen, the booth route to the end card and its question, initials and the top 10, idle reset, the staff PIN |
-| `ui` | Keys, prompt (Tab, history), the command builder (E on a stone → cat → README; Q → command, form, Back, the sudo switch), bash and sudo errors, hint, book, menu, theme and motion that persist, reduced motion, saves across reloads |
-| `controls` | Every button on every screen clicked with the mouse (title, settings, menu, hint, book, the pad, dialogs, the command list, the done card's question, a question card, save (through the end card) and start over, booth end, staff and PIN), Esc on every screen, and the music and sound effects measured at the speakers |
-| `gamepad` | Stick, d-pad, A, B, X (build a kill: form, then PID), Y and Start on a standard gamepad, plus Space (build a kill) and Tab |
+| `area1` | Area 1 start to finish the way a player plays it: the welcome, no command or typing buttons, README by keyboard, root's chest, door.sh (wrong locks say why; your run lock opens it, with `chmod u+x`), the incident with no steps, its clues, deploy.sh's cause and the group's run lock, the gate's row question, the end card and its question, the comeback question, the book; tap to use; everyone's run lock as a mistake that comes back |
+| `booth` | Attract screen, the booth route (Area 1) to the end card and its question, initials and the top 10, idle reset, the staff PIN |
+| `ui` | Keys (E and Space use, Enter presses, Esc closes, Enter and Q open nothing in play), the arrows never caught by the UI, hint, book, menu, theme and motion that persist, reduced motion, saves across reloads |
+| `controls` | Every button on every screen clicked with the mouse (title, settings, menu, hint, book, the pad, dialogs, a plate, the done card's question, a question card, save (through the end card) and start over, booth end, staff and PIN), Esc on every screen, and the music and sound effects measured at the speakers |
+| `gamepad` | Stick, d-pad, A (open a plate, press its button), B, Start on a standard gamepad; X, Y, Tab and / open nothing; Space uses |
 | `offline` | The CSP, no network, file size, and the QR codes against the reference encoder |
-| `sizes-dark`, `sizes-light` | 8 screen sizes from 390×844 to 2560×1440, every screen (the Bazaar's lair and done card, a question card, the end cards and an incident too), with and without the pad: nothing off the edge, clipped, too small or missing a glyph |
+| `sizes-dark`, `sizes-light` | 8 screen sizes from 390×844 to 2560×1440, every screen (plates, the incident, a question card, the end cards), with and without the pad: nothing off the edge, clipped, too small or missing a glyph |
+
+`world`, `guide` and `bazaar` test the old command-line regions, which Inside Linux walls off. They aren't in the default run; `node tests/run-all.cjs world` still runs one by name.
 
 Screenshots go to `~/.cache/userland-build/shots` (set `USERLAND_SHOTS` for another folder) and are scaled with ImageMagick 7's `magick` (`MAGICK=convert` for ImageMagick 6). On a slow machine, `USERLAND_PRESS_MS=n` holds each key press and click for n ms, so Unity sees it even at a low frame rate: Unity reads input once a frame, and an instant press can fall between two frames. CI sets it to 150. `USERLAND_GL_ARGS` replaces the WebGL flags (SwiftShader by default); CI uses Mesa's lavapipe (`--use-angle=vulkan --enable-features=Vulkan --ignore-gpu-blocklist` with `VK_ICD_FILENAMES` pointing at lavapipe's `lvp_icd` file), several times faster than SwiftShader on a small machine.
 

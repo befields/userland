@@ -7,15 +7,15 @@ const { ok, cmd, walk, type, until, closeDialogs } = L;
   let s = await L.state(page); ok(s.booth && s.screen === 'booth-attract', 'booth mode opens on the attract screen');
   await page.keyboard.press('KeyX'); s = await until(page, (x) => x.screen === 'dialog', 'any key starts the route'); ok(s.dialogTitle === 'Booth route', 'any key starts the route with a short briefing');
   await closeDialogs(page); await cmd(page, { cmd: 'timescale', f: 2.5 });
-  // the booth route: cat, kill, the garden, ls -a, the forklings (stopping the copies first: a why card, then the parent)
-  await walk(page, 38, 39, 'cat'); await closeDialogs(page);
-  await walk(page, 35, 38, 'README'); await type(page, 'cat README'); await closeDialogs(page);
-  await walk(page, 44, 37, 'kill'); await cmd(page, { cmd: 'face', n: 0 }); await cmd(page, { cmd: 'act' }); await closeDialogs(page);
-  await walk(page, 39, 28, 'the garden');
-  for (let i = 0; i < 20 && !(await L.state(page)).flags.includes('garden-clear'); i++) { const st = await L.state(page); for (const m of st.mobs.filter((x) => x.startsWith('runaway'))) await type(page, 'kill ' + m.split(':')[1]); await closeDialogs(page); }
-  await walk(page, 40, 24, 'ls'); await cmd(page, { cmd: 'face', n: 0 }); await cmd(page, { cmd: 'act' }); await closeDialogs(page);
-  await type(page, 'ls -a'); await walk(page, 45, 11, '.trash');
-  for (let i = 0; i < 30; i++) { const st = await L.state(page); if (st.screen === 'booth-end') break; for (const m of st.mobs.filter((x) => x.startsWith('fork'))) await type(page, 'kill ' + m.split(':')[1]); await closeDialogs(page); }
+  // the booth route is Area 1: README, root's chest, door.sh, the incident (deploy.sh), the gate
+  const use = async (x, y, f, what) => { await walk(page, x, y, what); await cmd(page, { cmd: 'face', n: f }); await cmd(page, { cmd: 'act' }); return until(page, (q) => q.screen === 'ring', what + ' plate', 4000); };
+  const clear = async () => { for (let i = 0; i < 4; i++) { const st = await L.state(page); if (st.screen === 'check') await cmd(page, { cmd: 'answer', n: 0 }); else if (st.screen === 'dialog') await closeDialogs(page); else if (st.screen === 'ring') await page.keyboard.press('Escape'); else break; await new Promise((r) => setTimeout(r, 300)); } };
+  await use(35, 38, 2, 'README'); await L.click(page, 'Read it', { to: 'dialog' }); await clear();
+  await use(44, 37, 0, 'keys.txt'); await clear();
+  await use(46, 38, 0, 'door.sh'); await L.click(page, '+', { nth: 0 }); await clear();
+  await until(page, (q) => q.flags.includes('inc-a1'), 'the incident', 6000); await clear();
+  await use(32, 40, 2, 'deploy.sh'); await L.click(page, 'The group row has no run lock'); await L.click(page, '+', { nth: 1 }); await clear();
+  await use(39, 35, 0, 'garden-gate'); await L.click(page, 'Group (gardeners)'); await L.click(page, 'Go through');
   s = await until(page, (x) => x.screen === 'booth-end', 'the booth end card');
   ok(s.boothT > 5 && s.boothT < 600, `the route ends on the end card (booth time ${Math.round(s.boothT)} s)`);
   ok(s.checkId !== '' && s.checkOptions.length >= 3, `the end card asks one question about what was played (${s.checkId})`);

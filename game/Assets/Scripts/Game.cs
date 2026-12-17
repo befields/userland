@@ -110,7 +110,7 @@ public sealed partial class Game : MonoBehaviour
     static readonly Dictionary<(string, int, int), string> SignNames = new()
     {
         [("bazaar", 18, 42)] = "welcome.txt", [("bazaar", 19, 40)] = "gate.txt", [("bazaar", 28, 32)] = "ferry.txt", [("bazaar", 37, 28)] = "fountain.txt", [("bazaar", 34, 19)] = "north-gate.txt", [("bazaar", 39, 13)] = "lair.txt",
-        [("overworld", 6, 3)] = "vault.txt", [("vault", 16, 34)] = "units.txt", [("vault", 13, 30)] = "lift.socket", [("vault", 12, 15)] = "bridge.service", [("vault", 16, 10)] = "wall.txt",
+        [("overworld", 6, 3)] = "vault.txt", [("overworld", 30, 38)] = "message.txt", [("overworld", 33, 40)] = "team.txt", [("overworld", 39, 34)] = "garden-gate", [("vault", 16, 34)] = "units.txt", [("vault", 13, 30)] = "lift.socket", [("vault", 12, 15)] = "bridge.service", [("vault", 16, 10)] = "wall.txt",
     };
 
     void ClearWorld()
@@ -146,7 +146,7 @@ public sealed partial class Game : MonoBehaviour
                 }
                 continue;
             }
-            if (name == "overworld" && "PRcKrLnFmbOqlVsM".IndexOf(c) >= 0 || name == "vault" && "PsSprwJfHIE".IndexOf(c) >= 0)
+            if (name == "overworld" && "PRcKrLnFmbOqlVsMde".IndexOf(c) >= 0 || name == "vault" && "PsSprwJfHIE".IndexOf(c) >= 0)
             {
                 grid[x, y] = floor; var p = new Vector2Int(x, y);
                 switch (c)
@@ -155,12 +155,14 @@ public sealed partial class Game : MonoBehaviour
                     case 'R': AddThing(c, "stone", "README", p); break;
                     case 'n': AddThing(c, "stone", "notes.txt", p); break;
                     case 'b': AddThing(c, "stone", "bridge.sh", p); break;
+                    case 'd': AddThing(c, "stone", "door.sh", p); break;
+                    case 'e': AddThing(c, "stone", "deploy.sh", p); break;
                     case 's': AddThing(c, "sign", SignNames.TryGetValue((name, x, y), out var sn) ? sn : "sign", p); break;
                     case 'l': { var t = AddThing(c, "log", "log" + (logIdx + 1).ToString("00"), p); t.index = logIdx++; break; }
-                    case 'c': if (!Has("cat")) AddThing(c, "item", "cat", p).solid = false; break;
+                    case 'c': if (!InsideLinux && !Has("cat")) AddThing(c, "item", "cat", p).solid = false; break;
                     case 'M': if (!Flag("got:mem-cache")) AddThing(c, "mem", "mem-cache", p).solid = false; break;
                     case 'f': if (!Flag("got:lamp.conf")) AddThing(c, "scroll", "lamp.conf", p).solid = false; break;
-                    case 'K': AddThing(c, "chest", "kill", p); break;
+                    case 'K': AddThing(c, "chest", InsideLinux ? "keys.txt" : "kill", p); break;
                     case 'L': AddThing(c, "chest", "ls", p); break;
                     case 'm': AddThing(c, "chest", "chmod", p); break;
                     case 'q': AddThing(c, "chest", "grep", p); break;
@@ -216,8 +218,8 @@ public sealed partial class Game : MonoBehaviour
         return c;
     }
     bool Revealed(int x, int y) => Flag("reveal:" + x + "," + y);
-    public bool GateOpen(char g) => g switch { 'A' => Flag("unit:hall"), 'C' => Flag("unit:bridge"), 'D' => Flag("unit:lamp"), 'G' => Flag("forkDone"), 'Q' => Flag("rpmq"), 'Z' => Flag("pkg:keyring"), _ => false };
-    const string Gates = "ABCDGQZ";
+    public bool GateOpen(char g) => g switch { 'A' => Flag("unit:hall"), 'C' => Flag("unit:bridge"), 'D' => Flag("unit:lamp"), 'G' => Flag("forkDone"), 'Q' => Flag("rpmq"), 'Z' => Flag("pkg:keyring"), 'U' => Flag("area2-open"), _ => false };
+    const string Gates = "ABCDGQZU";
 
     bool SolidCell(int x, int y)
     {
@@ -458,12 +460,14 @@ public sealed partial class Game : MonoBehaviour
         if (screen != "play") return;
         var t = NearUsable();
         if (t != null) { Interact(t); return; }
+        if (InsideLinux) { Say("Walk up to something that shows E.", ""); return; }
         if (S.learned.Count > 0) { OpenBuilder(null, null, null); return; }
         Say("Nothing here. Walk up to something and press E.", "");
     }
 
     void Interact(Thing t)
     {
+        if (A1Interact(t)) return;
         switch (t.kind)
         {
             case "stone": case "sign": case "log":
@@ -696,7 +700,7 @@ public sealed partial class Game : MonoBehaviour
         float limit = screen == "booth-attract" ? float.MaxValue : 60f;
         if (idleT > limit && screen != "staff" && screen != "pin") { idleT = 0; ShowBoothAttract(); }
     }
-    public void BoothStart() { boothT = 0; idleT = 0; NewGame(0); Dialog("Booth route", "Three minutes. You'll learn to read a file with cat, find hidden files with ls -a, and stop a process, and a whole family of copies, with kill.\nMove with the arrows, WASD, the pad or a gamepad: one press, one step. E (or A) next to something lets you build a command for it, no typing. Space builds a kill."); }
+    public void BoothStart() { boothT = 0; idleT = 0; NewGame(0); Dialog("Booth route", InsideLinux ? "Three minutes. You'll learn who can use a file on Linux: read a lock plate, open the smallest lock that works, and fix a teammate's script.\nMove with the arrows, WASD, the pad or a gamepad: one press, one step. Walk up to something and press E (or A, or tap it)." : "Three minutes. You'll learn to read a file with cat, find hidden files with ls -a, and stop a process, and a whole family of copies, with kill.\nMove with the arrows, WASD, the pad or a gamepad: one press, one step. E (or A) next to something lets you build a command for it, no typing. Space builds a kill."); }
     void BoothFinish() { ShowBoothEnd(boothT); }
 
     // In play the arrows walk. A button clicked with the mouse (or one the builder focused) keeps keyboard focus, and
@@ -726,12 +730,12 @@ public sealed partial class Game : MonoBehaviour
             {
                 if (k.eKey.wasPressedThisFrame) Act();
                 // Space: the builder with kill chosen (pick the form and the PID)
-                if (k.spaceKey.wasPressedThisFrame) { if (Has("kill")) OpenBuilder("kill", null, null); else Act(); }
+                if (k.spaceKey.wasPressedThisFrame) { if (Has("kill") && !InsideLinux) OpenBuilder("kill", null, null); else Act(); }
                 // Open the prompt on release, so the key that opens it never lands in it, and only for a press made in play
                 // (the Enter that submits a command closes the prompt on its press; its release must not reopen it).
-                if ((k.enterKey.wasPressedThisFrame || k.slashKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) && Time.frameCount > promptCloseFrame + 1) promptArmed = true;
+                if (!InsideLinux && (k.enterKey.wasPressedThisFrame || k.slashKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) && Time.frameCount > promptCloseFrame + 1) promptArmed = true;
                 if (promptArmed && (k.enterKey.wasReleasedThisFrame || k.slashKey.wasReleasedThisFrame || k.numpadEnterKey.wasReleasedThisFrame)) { promptArmed = false; FocusPrompt(); }
-                if (k.qKey.wasPressedThisFrame || k.tabKey.wasPressedThisFrame) OpenRing();
+                if (!InsideLinux && (k.qKey.wasPressedThisFrame || k.tabKey.wasPressedThisFrame)) OpenRing();
                 if (k.bKey.wasPressedThisFrame) ShowBook();
                 if (k.hKey.wasPressedThisFrame) ShowHint();
             }
@@ -741,7 +745,7 @@ public sealed partial class Game : MonoBehaviour
         {
             if (g.startButton.wasPressedThisFrame) { if (screen == "play") ShowPause(); else Back(); }
             if (g.buttonEast.wasPressedThisFrame && screen != "play") Back(); // B goes back; in the world it does nothing
-            if (screen == "play") { if (g.buttonSouth.wasPressedThisFrame) Act(); if (g.buttonWest.wasPressedThisFrame && Has("kill")) OpenBuilder("kill", null, null); if (g.buttonNorth.wasPressedThisFrame) OpenRing(); }
+            if (screen == "play") { if (g.buttonSouth.wasPressedThisFrame) Act(); if (!InsideLinux) { if (g.buttonWest.wasPressedThisFrame && Has("kill")) OpenBuilder("kill", null, null); if (g.buttonNorth.wasPressedThisFrame) OpenRing(); } }
             else if (screen == "dialog" && g.buttonSouth.wasPressedThisFrame) DialogNext();
         }
     }
@@ -791,7 +795,7 @@ public sealed partial class Game : MonoBehaviour
     }
     string testResult = "";
 
-    [Serializable] class Pub { public string screen, map, zone, dialogTitle, dialogText, testResult, theme, version, goal, goalTitle, goalHow, promptText, goalMap, goalCmd, checkId, goalTag, goalUse, screenText, ringLine, ringTitle; public bool sudo; public int x, y, mem, maxMem, mobsLeft, goalX, goalY; public bool booth, walking, motion, pad, ready, promptOpen, music, sfx, easy, marker, edgeArrow; public float seconds, boothT, panelScale; public List<string> learned, flags, console, mobs, labels, ring, overflow, checkOptions, cardText; public int sw, sh; }
+    [Serializable] class Pub { public string screen, map, zone, dialogTitle, dialogText, testResult, theme, version, goal, goalTitle, goalHow, promptText, goalMap, goalCmd, checkId, goalTag, goalUse, screenText, ringLine, ringTitle, ringSub; public bool sudo; public int x, y, mem, maxMem, mobsLeft, goalX, goalY; public bool booth, walking, motion, pad, ready, promptOpen, music, sfx, easy, marker, edgeArrow; public float seconds, boothT, panelScale; public List<string> learned, flags, console, mobs, labels, ring, overflow, checkOptions, cardText; public int sw, sh; }
     Goal pubGoal;
     void Publish()
     {
@@ -802,7 +806,7 @@ public sealed partial class Game : MonoBehaviour
             ready = true, version = Content.Version, screen = screen, map = mapName, zone = Pwd, x = t.x, y = t.y, mem = S.mem, maxMem = S.maxMem, booth = booth, walking = walking, motion = cfg.motion, theme = cfg.theme,
             learned = S.learned, flags = S.flags, seconds = S.seconds, boothT = boothT, testResult = testResult, dialogTitle = dialogTitleText, dialogText = dialogBodyText,
             console = consoleLines.Select(l => l.text).ToList(), mobs = mobs.Select(m => $"{m.kind}:{m.pid}:{TileOf(m.pos).x},{TileOf(m.pos).y}:{(m.hidden ? "hidden" : "seen")}:{m.ppid}:{(m.parent ? "parent" : "")}").ToList(),
-            mobsLeft = mobs.Count, checkId = checkNow?.id ?? "", checkOptions = checkOrder, cardText = cardTexts, goalTag = guideBuilt ? goalTag.text : "", pad = padVisible, promptOpen = promptFocused, music = cfg.music, sfx = cfg.sfx, easy = Easy, goal = goalId, goalX = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.x : -1, goalY = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.y : -1, goalMap = pubGoal?.map ?? "", goalCmd = pubGoal?.cmd ?? "", goalUse = pubGoal?.use ?? "", screenText = screen is "play" or "ring" || screenWrap == null ? "" : string.Join("\n", screenWrap.Query<Label>().ToList().Select(l => l.text)), goalTitle = guideBuilt ? goalTitle.text : "", goalHow = guideBuilt ? goalHow.text : "", marker = guideBuilt && marker.activeSelf, edgeArrow = guideBuilt && edgeArrow.resolvedStyle.display == DisplayStyle.Flex, promptText = prompt != null ? prompt.value : "", panelScale = panelScale, ring = ringItems, ringLine = ringLine?.text ?? "", ringTitle = ringTitle?.text ?? "", sudo = bSudo, overflow = lastOverflow, sw = Screen.width, sh = Screen.height,
+            mobsLeft = mobs.Count, checkId = checkNow?.id ?? "", checkOptions = checkOrder, cardText = cardTexts, goalTag = guideBuilt ? goalTag.text : "", pad = padVisible, promptOpen = promptFocused, music = cfg.music, sfx = cfg.sfx, easy = Easy, goal = goalId, goalX = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.x : -1, goalY = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.y : -1, goalMap = pubGoal?.map ?? "", goalCmd = pubGoal?.cmd ?? "", goalUse = pubGoal?.use ?? "", screenText = screen is "play" or "ring" || screenWrap == null ? "" : string.Join("\n", screenWrap.Query<Label>().ToList().Select(l => l.text)), goalTitle = guideBuilt ? goalTitle.text : "", goalHow = guideBuilt ? goalHow.text : "", marker = guideBuilt && marker.activeSelf, edgeArrow = guideBuilt && edgeArrow.resolvedStyle.display == DisplayStyle.Flex, promptText = prompt != null ? prompt.value : "", panelScale = panelScale, ring = ringItems, ringLine = ringLine?.text ?? "", ringTitle = ringTitle?.text ?? "", ringSub = ringSub?.text ?? "", sudo = bSudo, overflow = lastOverflow, sw = Screen.width, sh = Screen.height,
             labels = labelTexts,
         };
         Platform.Publish(JsonUtility.ToJson(p));
