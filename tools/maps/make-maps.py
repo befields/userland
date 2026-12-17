@@ -30,7 +30,7 @@ o.rect(36, 32, 38, 33, ':')                      # clearing -> garden
 o.rect(36, 34, 38, 38, ':')
 o.rect(38, 2, 53, 13, '.')                       # /home/you/.trash, the arena
 o.rect(48, 14, 49, 21, 'h')                      # hidden path garden -> arena
-o.rect(24, 6, 36, 9, '.')                        # corridor arena -> river
+o.rect(24, 4, 36, 11, '.')                       # corridor arena -> river (~/bin, roomy for area 7)
 o.rect(25, 7, 36, 8, ':')
 o.rect(37, 7, 37, 8, 'G')                        # arena gate
 o.rect(22, 7, 23, 8, '=')                        # the bridge (needs chmod +x)

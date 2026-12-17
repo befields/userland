@@ -14,22 +14,21 @@ const esc = async (page) => { await page.keyboard.press('Escape'); await pause(3
   // ---- title ----
   s = await click(page, 'How to play'); ok(s.screen === 'help', 'title: How to play opens the guide');
   s = await click(page, 'Back'); ok(s.screen === 'title', 'how to play: Back returns to the title');
-  s = await click(page, 'Ability book'); ok(s.screen === 'book', 'title: Ability book opens the book');
+  s = await click(page, 'Command Book'); ok(s.screen === 'book', 'title: Command Book opens the book');
   s = await esc(page); ok(s.screen === 'title', 'book: Esc returns to the title');
   s = await click(page, 'Settings'); ok(s.screen === 'settings', 'title: Settings opens settings');
-  // settings rows, in order: difficulty, theme, motion, music, sound effects, pad
+  // settings rows, in order: theme, motion, music, sound effects, pad (the quest has no difficulty: nothing in it can hurt you)
   const row = async (i) => { const bs = (await L.buttons(page)).filter((x) => x.t !== 'Back'); await page.mouse.click(bs[i].x, bs[i].y); await pause(400); return cmd(page, { cmd: 'noop' }); };
-  s = await row(0); ok(!s.easy && s.screen === 'settings', 'settings: the Difficulty button switches to Expert');
-  s = await row(0); ok(s.easy, 'settings: and back to Easy');
-  s = await row(1); ok(s.theme === 'light' && s.screen === 'settings', 'settings: the Theme button switches to light and stays in settings');
-  s = await row(1); ok(s.theme === 'dark', 'settings: the Theme button switches back to dark');
-  const m0 = s.motion; s = await row(2); ok(s.motion !== m0, 'settings: the Motion button toggles motion');
-  s = await row(2); ok(s.motion === m0, 'settings: the Motion button toggles it back');
-  s = await row(3); ok(!s.music && (await level(page)) < 0.005, 'settings: Music off silences the music at once');
-  s = await row(3); { const lv = await heard(page); ok(s.music && lv > 0.02, `settings: Music on is heard at once, still in settings (music ${s.music}, level ${lv.toFixed(3)}, screen ${s.screen})`); }
-  s = await row(4); ok(!s.sfx, 'settings: the Sound effects button turns effects off');
-  s = await row(4); ok(s.sfx, 'settings: the Sound effects button turns them on');
-  const padLabels = []; for (let i = 0; i < 3; i++) { await row(5); padLabels.push((await L.buttons(page)).filter((x) => x.t !== 'Back')[5].t); }
+  ok(!/Difficulty/.test(s.screenText) && (await L.buttons(page)).filter((x) => x.t !== 'Back').length === 5, 'settings: five rows, no Difficulty (it changed nothing in the quest)');
+  s = await row(0); ok(s.theme === 'light' && s.screen === 'settings', 'settings: the Theme button switches to light and stays in settings');
+  s = await row(0); ok(s.theme === 'dark', 'settings: the Theme button switches back to dark');
+  const m0 = s.motion; s = await row(1); ok(s.motion !== m0, 'settings: the Motion button toggles motion');
+  s = await row(1); ok(s.motion === m0, 'settings: the Motion button toggles it back');
+  s = await row(2); ok(!s.music && (await level(page)) < 0.005, 'settings: Music off silences the music at once');
+  s = await row(2); { const lv = await heard(page); ok(s.music && lv > 0.02, `settings: Music on is heard at once, still in settings (music ${s.music}, level ${lv.toFixed(3)}, screen ${s.screen})`); }
+  s = await row(3); ok(!s.sfx, 'settings: the Sound effects button turns effects off');
+  s = await row(3); ok(s.sfx, 'settings: the Sound effects button turns them on');
+  const padLabels = []; for (let i = 0; i < 3; i++) { await row(4); padLabels.push((await L.buttons(page)).filter((x) => x.t !== 'Back')[4].t); }
   ok(new Set(padLabels).size === 3, `settings: the pad button cycles three choices (${padLabels.join(', ')})`);
   s = await click(page, 'Back'); ok(s.screen === 'title', 'settings (after changing things): Back returns to the title');
   await click(page, 'Settings'); s = await esc(page); ok(s.screen === 'title', 'settings: Esc returns to the title');
@@ -47,10 +46,10 @@ const esc = async (page) => { await page.keyboard.press('Escape'); await pause(3
   ok((await heard(page)) > 0.02, 'pause menu: music keeps playing');
   s = await click(page, 'Resume'); ok(s.screen === 'play', 'menu: Resume returns to the game');
   // every menu item and its way back to the menu
-  for (const [btn, scr] of [['Hint: where next?', 'hint'], ['Ability book', 'book'], ['Settings', 'settings'], ['How to play', 'help']]) {
+  for (const [btn, scr] of [['Hint: where next?', 'hint'], ['Command Book', 'book'], ['Settings', 'settings'], ['How to play', 'help']]) {
     await click(page, 'Menu'); s = await click(page, btn); ok(s.screen === scr, `menu: ${btn} opens ${scr}`);
     if (scr === 'hint') { const t0 = (await L.buttons(page)).map((x) => x.t).join(); s = await click(page, 'Give me a nudge'); ok(s.screen === 'hint' && (await L.buttons(page)).map((x) => x.t).join() !== t0, 'hint: Give me a nudge shows the next step'); s = await click(page, 'Show the answer'); ok(s.screen === 'hint', 'hint: Show the answer shows the answer'); }
-    if (scr === 'settings') { await row(3); await row(3); }
+    if (scr === 'settings') { await row(2); await row(2); }
     s = await click(page, 'Back'); ok(s.screen === 'menu', `${scr} from the menu${scr === 'settings' ? ' (after changing a setting)' : ''}: Back returns to the menu`);
     s = await click(page, btn); s = await esc(page); ok(s.screen === 'menu', `${scr} from the menu: Esc returns to the menu`);
     s = await esc(page); ok(s.screen === 'play', 'menu: Esc returns to the game');
@@ -76,12 +75,12 @@ const esc = async (page) => { await page.keyboard.press('Escape'); await pause(3
   await cmd(page, { cmd: 'qopen', text: 'shrine-whoami' }); await pause(300); await cmd(page, { cmd: 'qtype', text: 'whoami' }); s = await click(page, 'Got it', { to: 'play' }); ok(s.screen === 'play' && s.learnedN === 1, 'shrine: Got it after learning');
 
   // ---- sound effects ----
-  await click(page, 'Menu'); await click(page, 'Settings'); await row(3); await click(page, 'Back'); await click(page, 'Resume');
+  await click(page, 'Menu'); await click(page, 'Settings'); await row(2); await click(page, 'Back'); await click(page, 'Resume');
   ok((await level(page, 400)) < 0.005, 'with music off the world is quiet');
   await cmd(page, { cmd: 'face', n: 2 }); await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 });
   await cmd(page, { cmd: 'qopen', text: 'shrine-pwd' }); await pause(400); await page.keyboard.type('pwd'); const fx = level(page, 700); await page.keyboard.press('Enter'); ok((await fx) > 0.02, 'a sound effect plays when a command runs');
   await click(page, 'Got it', { to: 'play' }); await closeDialogs(page);
-  await click(page, 'Menu'); await click(page, 'Settings'); await row(3); await click(page, 'Back'); await click(page, 'Resume');
+  await click(page, 'Menu'); await click(page, 'Settings'); await row(2); await click(page, 'Back'); await click(page, 'Resume');
 
   // ---- region done card ----
   await cmd(page, { cmd: 'screen', value: 'done' }); s = await L.state(page); ok(s.checkId === 'lv-pwd-what' && s.checkOptions.length >= 3 && /Area 1 clear/.test(s.screenText), 'area card: a question about what the area taught');

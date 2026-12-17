@@ -211,8 +211,8 @@ public static class Content
     public static string[] LearnTitle => Game.Beginner ? LearnB : Game.InsideLinux ? LearnA1 : LearnOld;
     static readonly string[] LearnB =
     {
-        "You'll learn Linux from the very first command: who and where you are, how to look around, and how to read files.",
-        "Three levels so far, for people who have never used a terminal.",
+        "You'll learn Linux from the very first command: who and where you are, files and folders, permissions, software, processes and services.",
+        "Ten areas, for people who have never used a terminal.",
     };
     static readonly string[] LearnA1 =
     {
@@ -382,5 +382,5 @@ public static class Content
     public const string NextGame = "Next in the arcade: Command Quest, everyday Linux commands with the right flags in a real terminal.";
     public const string DocsUrl = "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/administer-managing_system_services_with_systemctl";
 
-    public static string Clean(string s) => System.Text.RegularExpressions.Regex.Replace(s, @"\s*\[[FP]\d+(, [FP]\d+)*\]", "");
+    public static string Clean(string s) => System.Text.RegularExpressions.Regex.Replace(s, @"\s*\[[BFP]\d+(, ?[BFP]\d+)*\]", "");
 }

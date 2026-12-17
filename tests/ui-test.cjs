@@ -51,5 +51,7 @@ const { ok, cmd, type, until, closeDialogs } = L;
   s = await cmd(page, { cmd: 'gfx', n: 2 }); const verts = +s.testResult.split(' ')[1]; ok(verts > 5000, `the map is built as a 3D mesh at full quality (${verts} vertices)`);
   for (const th of ['light', 'dark']) { s = await cmd(page, { cmd: 'theme', value: th }); await new Promise((r) => setTimeout(r, 400)); }
   s = await cmd(page, { cmd: 'gfx', n: 0 }); ok(s.theme === 'dark', 'the 3D world switches theme at full quality');
+  // every screen of every area, in both themes, on a desktop and a phone: all text is legible (legibility-test.cjs)
+  await require('./legibility-test.cjs').run(page);
   L.clean(page, 'ui'); await b.close(); L.done();
 })().catch((e) => { console.error(e.message); process.exit(1); });

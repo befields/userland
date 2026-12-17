@@ -448,14 +448,14 @@ public partial class Game
     }
 
     // the objective line and the animated quest things
-    Label qHud;
+    Label qHud; VisualElement hudLeftCol;
     void QTick()
     {
         if (coachBox != null) coachBox.style.display = DisplayStyle.None;
-        if (qHud == null) { qHud = Lbl("", "qhud", hudLayer); qHud.pickingMode = PickingMode.Ignore; }
+        if (qHud == null) { qHud = Lbl("", "qhud", hudLeftCol ?? hudLayer); qHud.pickingMode = PickingMode.Ignore; }
         bool inPlay = screen is "play" or "dialog" or "ring";
         qHud.style.display = inPlay ? DisplayStyle.Flex : DisplayStyle.None; qHud.text = QObjective();
-        float hw = hudLayer.resolvedStyle.width; if (hw > 0) qHud.style.maxWidth = Mathf.Min(560f, hw - 24f); // wraps on a phone instead of running off the edge
+        float hw = hudLayer.resolvedStyle.width; if (hw > 0) qHud.style.maxWidth = Mathf.Min(560f, hw - 170f); // wraps on a phone instead of running into the buttons
         float t = Time.time;
         foreach (var th in things)
         {

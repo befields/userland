@@ -354,7 +354,7 @@ public sealed partial class Game
         result.text = right ? "Right. " + Content.Clean(c.why) : "Not quite: " + c.wrongWhy[oi] + "\nRight: " + c.options[0] + ". " + Content.Clean(c.why);
         result.EnableInClassList("good", right); result.EnableInClassList("bad", !right);
         cardTexts.Add(result.text);
-        foreach (var b in opts) b.SetEnabled(false);
+        for (int i = 0; i < opts.Count; i++) { opts[i].SetEnabled(false); opts[i].AddToClassList("answered"); opts[i].EnableInClassList("rightopt", checkOrder[i] == c.options[0]); opts[i].EnableInClassList("pickedopt", i == k); } // answered: still readable, the right one marked
         synth.Play(right ? "ok" : "error");
         var due = checkMissKey == null ? null : S.flags.FirstOrDefault(f => f.StartsWith("due:" + checkMissKey + "="));
         if (checkMissKey != null)

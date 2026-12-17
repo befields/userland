@@ -794,6 +794,11 @@ public sealed partial class Game : MonoBehaviour
                 { var st = QAreaOf(c.n).start ?? "/home/you/garden"; if (Arrivals.ContainsKey(st)) Travel(st); }
                 Redraw(); RefreshHud(); break;
             case "qquit": QPagerQuit(); break;
+            case "legible": testResult = LegibilityReport(); break;
+            case "welcome": Welcome(); break;
+            case "qspots": testResult = string.Join(",", QSpots.Where(q => q.area == c.n).Select(q => q.id)); break;
+            case "qbook": QToggleBook(); break;
+            case "qdone": ShowAreaDone(c.n); break;
             case "qclose": QClose(); break;
             case "lstep": SetValue("lstep", c.n.ToString()); coachSee = false; coachHint = 0; SaveGame(); break;
             case "walkto": testResult = WalkTo(c.x, c.y) ? "ok" : "nopath"; break;
