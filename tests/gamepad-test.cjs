@@ -28,10 +28,12 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   s = await tap(1); ok(s.screen === 'play', 'gamepad: B in the world does nothing (no surprise menu)');
   await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 }); await pause(300);
   s = await tap(0); ok(s.screen === 'play' && s.console.some((l) => /cat README/.test(l)), 'gamepad: A next to a file says how to read it in the terminal');
-  // keys: the terminal has the cursor, so letters type and the arrows recall commands, as in a real terminal
-  s = await L.until(page, (q) => q.promptOpen, 'the terminal has the cursor', 3000); ok(s.promptOpen, 'in play the terminal has the cursor');
+  // keys: Enter opens the terminal; there letters type and the arrows recall commands, as in a real terminal
+  s = await cmd(page, { cmd: 'noop' }); ok(!s.promptOpen, 'in play the keys walk (the terminal is closed)');
+  await page.keyboard.press('Enter'); s = await L.until(page, (q) => q.promptOpen, 'Enter opens the terminal', 3000); ok(s.promptOpen, 'Enter opens the terminal');
   await page.keyboard.type('whoami'); await page.keyboard.press('Enter'); await pause(400); s = await cmd(page, { cmd: 'noop' }); ok(s.console.includes('you'), 'typing whoami and Enter runs it');
   await page.keyboard.press('ArrowUp'); await pause(300); s = await cmd(page, { cmd: 'noop' }); ok(s.promptText === 'whoami', `Up brings back the last command (${s.promptText})`);
-  await page.keyboard.press('Escape'); await pause(400); s = await cmd(page, { cmd: 'noop' }); ok(s.screen === 'menu', 'Esc opens the menu');
+  await page.keyboard.press('Escape'); await pause(400); s = await cmd(page, { cmd: 'noop' }); ok(s.screen === 'play' && !s.promptOpen, 'Esc in the terminal goes back to walking');
+  await page.keyboard.press('Escape'); await pause(400); s = await cmd(page, { cmd: 'noop' }); ok(s.screen === 'menu', 'Esc while walking opens the menu');
   L.clean(page, 'gamepad'); await b.close(); L.done();
 })().catch((e) => { console.error(e.message); process.exit(1); });

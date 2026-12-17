@@ -15,7 +15,7 @@ Three beginner courses teach Linux in nearly the same order:
 Every new command is three short beats, always in the same place on screen:
 
 1. **Learn:** a coach card says what the command does in one sentence and shows it exactly: `Type: ls   then press Enter`.
-2. **Try:** the terminal bar at the bottom is already open with the cursor in it. Type the command, or tap **Type it for me** to have it filled in (you still press Enter yourself).
+2. **Try:** press Enter to open the terminal bar at the bottom (Esc goes back to walking). Type the command, or tap **Type it for me** to have it filled in (you still press Enter yourself).
 3. **See:** the world reacts (a hidden path appears, a door opens), and the card explains the output line by line.
 
 After two or three new commands, a **challenge** asks for a result without giving the command ("Find the note nobody can see"). A wrong command gets a friendly card explaining what the error means, and that idea comes back later as a question. The terminal is the only place you ever type, and the coach card always says when it wants you to.
@@ -24,9 +24,9 @@ After two or three new commands, a **challenge** asks for a result without givin
 
 | Level | You learn | Commands | In the world |
 | --- | --- | --- | --- |
-| 1. Hello, terminal | What a terminal, a prompt and a command are; Enter runs it | `whoami`, `pwd`, `clear` | You wake up in your home; the terminal tells you who and where you are |
-| 2. Look around | Folders, files, paths, home (`~`), hidden files | `ls`, `ls -a`, `cd DIR`, `cd ..`, `cd` | Rooms are folders; `cd` walks you between them |
-| 3. Read | Reading files, long files, the start of a file | `cat`, `less`, `head` | Stones and scrolls are files |
+| 1. Wake up | What a terminal, a prompt and a command are; Enter runs it | `whoami`, `pwd`, `clear` | The owner of the computer has vanished; you walk your new home and the terminal tells you who and where you are |
+| 2. Explore | Folders, files, paths, home (`~`), hidden files | `ls`, `ls -a`, `cd DIR`, `cd ..`, `cd` | Places are folders: you walk into them, then `cd` jumps between them |
+| 3. Read the notes | Reading files, long files, the start of a file | `cat`, `less`, `head` | The owner's notes lead to their last, hidden file |
 | 4. Help | Every command explains itself | `man`, `--help` | A library; the answer to a riddle is in a man page |
 | 5. Make and tidy | Making, copying, moving, renaming, deleting (and that `rm` has no undo) | `mkdir`, `touch`, `echo text > file`, `cp`, `mv`, `rm` | Build a camp, sort a messy room |
 | 6. Find | Wildcards, searching inside files, counting, pipes | `*`, `grep`, `wc -l`, `sort`, `\|` | Find the one scroll that mentions the key |

@@ -366,7 +366,7 @@ public sealed partial class Game : MonoBehaviour
     {
         if (promptFocused && !Beginner) return Vector2.zero;
         Vector2 v = Vector2.zero; var k = Keyboard.current;
-        if (k != null && !promptFocused) // in the beginner levels the keyboard belongs to the terminal; the pad, a gamepad and clicks still walk
+        if (k != null && !promptFocused) // while the terminal has the cursor the keys type; Esc gives them back to walking
         {
             // wasPressedThisFrame too: a quick tap shorter than a frame still takes a step
             static bool On(UnityEngine.InputSystem.Controls.KeyControl a, UnityEngine.InputSystem.Controls.KeyControl b) => a.isPressed || a.wasPressedThisFrame || b.isPressed || b.wasPressedThisFrame;
@@ -702,7 +702,7 @@ public sealed partial class Game : MonoBehaviour
         float limit = screen == "booth-attract" ? float.MaxValue : 60f;
         if (idleT > limit && screen != "staff" && screen != "pin") { idleT = 0; ShowBoothAttract(); }
     }
-    public void BoothStart() { boothT = 0; idleT = 0; NewGame(0); Dialog("Booth route", Beginner ? "Three minutes. Your first Linux commands: who and where you are, how to look around, and how to read a file.\nThe card at the top says what to type. Type in the terminal at the bottom and press Enter." : InsideLinux ? "Three minutes. You'll learn who can use a file on Linux: read a lock plate, open the smallest lock that works, and fix a teammate's script.\nMove with the arrows, WASD, the pad or a gamepad: one press, one step. Walk up to something and press E (or A, or tap it)." : "Three minutes. You'll learn to read a file with cat, find hidden files with ls -a, and stop a process, and a whole family of copies, with kill.\nMove with the arrows, WASD, the pad or a gamepad: one press, one step. E (or A) next to something lets you build a command for it, no typing. Space builds a kill."); }
+    public void BoothStart() { boothT = 0; idleT = 0; NewGame(0); Dialog("Booth route", Beginner ? "Three minutes. Your mission: take over a computer whose owner vanished. You'll learn your first Linux commands: who and where you are, how to look around, and how to read a file.\nArrows walk. Enter opens the terminal to type; Esc goes back to walking. The card at the top says what to do." : InsideLinux ? "Three minutes. You'll learn who can use a file on Linux: read a lock plate, open the smallest lock that works, and fix a teammate's script.\nMove with the arrows, WASD, the pad or a gamepad: one press, one step. Walk up to something and press E (or A, or tap it)." : "Three minutes. You'll learn to read a file with cat, find hidden files with ls -a, and stop a process, and a whole family of copies, with kill.\nMove with the arrows, WASD, the pad or a gamepad: one press, one step. E (or A) next to something lets you build a command for it, no typing. Space builds a kill."); }
     void BoothFinish() { ShowBoothEnd(boothT); }
 
     // In play the arrows walk. A button clicked with the mouse (or one the builder focused) keeps keyboard focus, and
@@ -737,7 +737,8 @@ public sealed partial class Game : MonoBehaviour
                 if (k.spaceKey.wasPressedThisFrame) { if (Has("kill") && !InsideLinux) OpenBuilder("kill", null, null); else Act(); }
                 // Open the prompt on release, so the key that opens it never lands in it, and only for a press made in play
                 // (the Enter that submits a command closes the prompt on its press; its release must not reopen it).
-                if (!InsideLinux && (k.enterKey.wasPressedThisFrame || k.slashKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) && Time.frameCount > promptCloseFrame + 1) promptArmed = true;
+                if (Beginner && coachSee && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) && Time.frameCount > promptCloseFrame + 1) { CoachNext(); promptCloseFrame = Time.frameCount; } // Enter is Next while the card explains
+                else if ((!InsideLinux || Beginner) && (k.enterKey.wasPressedThisFrame || k.slashKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) && Time.frameCount > promptCloseFrame + 1) promptArmed = true;
                 if (promptArmed && (k.enterKey.wasReleasedThisFrame || k.slashKey.wasReleasedThisFrame || k.numpadEnterKey.wasReleasedThisFrame)) { promptArmed = false; FocusPrompt(); }
                 if (!InsideLinux && (k.qKey.wasPressedThisFrame || k.tabKey.wasPressedThisFrame)) OpenRing();
                 if (k.bKey.wasPressedThisFrame) ShowBook();
@@ -772,7 +773,7 @@ public sealed partial class Game : MonoBehaviour
             case "coachnext": CoachNext(); break;
             case "level": StartLevel(c.n); break;
             case "coachhint": CoachHint(); break;
-            case "lstep": SetValue("lstep", c.n.ToString()); coachSee = false; coachHint = 0; break;
+            case "lstep": SetValue("lstep", c.n.ToString()); coachSee = false; coachHint = 0; SaveGame(); break;
             case "walkto": testResult = WalkTo(c.x, c.y) ? "ok" : "nopath"; break;
             case "teleport": walkPath = null; walking = false; stepWalk = false; hero = new Vector2(c.x + .5f, -c.y - .9f); PlaceHero(true); break;
             case "face": facing = c.n; break;

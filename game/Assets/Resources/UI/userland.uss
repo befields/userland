@@ -253,3 +253,6 @@ Button.lock:hover, Button.lock:focus { background-color: rgba(80, 200, 230, 0.45
 .lessbody { font-size: 17px; white-space: nowrap; padding: 10px; border-radius: 8px; background-color: rgba(0, 0, 0, 0.5); }
 .light .lessbody { background-color: rgba(0, 30, 50, 0.06); }
 .lessstatus { font-size: 14px; margin-top: 6px; -unity-font-definition: resource("Fonts/RedHatMono-Bold"); }
+
+/* ---------- the mission line over the coach card ---------- */
+.coachmission { font-size: 13px; color: var(--accent); -unity-font-style: bold; letter-spacing: 1px; margin: 0 0 2px 0; white-space: normal; }

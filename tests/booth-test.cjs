@@ -7,11 +7,11 @@ const { ok, cmd, type, until, closeDialogs } = L;
   let s = await L.state(page); ok(s.booth && s.screen === 'booth-attract', 'booth mode opens on the attract screen');
   await page.keyboard.press('KeyX'); s = await until(page, (x) => x.screen === 'dialog', 'any key starts the route'); ok(s.dialogTitle === 'Booth route', 'any key starts the route with a short briefing');
   await closeDialogs(page); await cmd(page, { cmd: 'timescale', f: 2.5 });
-  // the booth route is levels 1 to 3: each command typed, then Next; between levels, the next-level button
-  const route = [['whoami', 'pwd', 'hello', 'clear', 'pwd', 'whoami'], ['ls', 'cd garden', 'ls', 'cd ..', 'ls -a', 'cd .cache', 'cd', 'cd .cache|ls', 'cd'], ['cat README', 'cd garden', 'less plants.txt', 'head plants.txt', 'cat notes.txt|cd|cd .cache|cat secret.txt']];
+  // the booth route is levels 1 to 3: each command typed (or @x,y: walk there), then Next; between levels, the next-level button
+  const route = [['@31,39', 'whoami', 'pwd', 'hello', 'clear', 'pwd', 'whoami'], ['ls', 'cd garden', 'pwd', 'ls', 'cd ..', 'cd garden', 'cd', 'ls -a', 'cd .cache', 'cd', 'cd .cache|ls'], ['cat README', 'cd garden', 'less plants.txt', 'head plants.txt', 'cat notes.txt|cd|cd .cache|cat secret.txt']];
   for (let lv = 0; lv < route.length; lv++) {
     for (const stepCmds of route[lv]) {
-      for (const c of stepCmds.split('|')) { await type(page, c); const st = await L.state(page); if (st.screen === 'less') await page.keyboard.press('KeyQ'); await new Promise((r) => setTimeout(r, 200)); }
+      for (const c of stepCmds.split('|')) { if (c[0] === '@') { const [x, y] = c.slice(1).split(',').map(Number); await cmd(page, { cmd: 'teleport', x, y }); await new Promise((r) => setTimeout(r, 300)); continue; } await type(page, c); const st = await L.state(page); if (st.screen === 'less') await page.keyboard.press('KeyQ'); await new Promise((r) => setTimeout(r, 200)); }
       await closeDialogs(page); await cmd(page, { cmd: 'coachnext' }); await new Promise((r) => setTimeout(r, 200));
       const st = await L.state(page); if (st.screen === 'check') { await cmd(page, { cmd: 'answer', n: 0 }); await closeDialogs(page); }
     }

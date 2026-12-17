@@ -67,7 +67,8 @@ const esc = async (page) => { await page.keyboard.press('Escape'); await pause(3
   s = await click(page, 'Use'); ok(s.console.some((l) => /cat README/.test(l)), 'pad: Use next to a file says how to read it in the terminal');
   ok(!(await L.buttons(page)).some((x) => x.t === 'Cmds'), 'pad: no command list (the terminal is where commands go)');
   await cmd(page, { cmd: 'pad', value: 'off' });
-  // the coach card's buttons
+  // the coach card's buttons (step 2: the first command; step 1 is a walk)
+  await cmd(page, { cmd: 'lstep', n: 1 }); await pause(200);
   s = await click(page, 'Type it for me'); await pause(300); s = await L.state(page); ok(s.promptOpen && s.coachSaid === '', 'coach: Type it for me fills the terminal and waits for Enter');
   await page.keyboard.press('Enter'); await pause(400); s = await L.state(page); ok(s.coachSaid !== '', 'coach: Enter runs it, and the card explains it');
   s = await click(page, /^Next/); ok(s.coachSaid === '' && s.lstep >= 1, 'coach: Next goes to the next step');
@@ -77,14 +78,14 @@ const esc = async (page) => { await page.keyboard.press('Escape'); await pause(3
   await click(page, 'Menu'); await click(page, 'Settings'); await row(3); await click(page, 'Back'); await click(page, 'Resume');
   ok((await level(page, 400)) < 0.005, 'with music off the world is quiet');
   await cmd(page, { cmd: 'face', n: 2 }); await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 });
-  await L.until(page, (q) => q.promptOpen, 'terminal', 3000); await page.keyboard.type('pwd'); const fx = level(page, 700); await page.keyboard.press('Enter'); ok((await fx) > 0.02, 'a sound effect plays when a command runs');
+  await page.keyboard.press('Enter'); await L.until(page, (q) => q.promptOpen, 'Enter opens the terminal', 3000); await page.keyboard.type('pwd'); const fx = level(page, 700); await page.keyboard.press('Enter'); ok((await fx) > 0.02, 'a sound effect plays when a command runs');
   await closeDialogs(page);
   await click(page, 'Menu'); await click(page, 'Settings'); await row(3); await click(page, 'Back'); await click(page, 'Resume');
 
   // ---- region done card ----
   await cmd(page, { cmd: 'screen', value: 'done' }); s = await L.state(page); ok(s.checkId === 'lv-pwd-what' && s.checkOptions.length >= 3, 'level card: a question about what the level taught');
   s = await click(page, s.checkOptions[0]); ok(s.screen === 'done' && s.cardText.length > 0, 'done card: clicking an answer says right or not, and why');
-  s = await click(page, /^Level 2/, { to: 'dialog' }); ok(s.dialogTitle === 'Level 2: Look around', 'level card: the next level button starts it'); await closeDialogs(page);
+  s = await click(page, /^Level 2/, { to: 'dialog' }); ok(s.dialogTitle === 'Level 2: Explore', 'level card: the next level button starts it'); await closeDialogs(page);
   await cmd(page, { cmd: 'screen', value: 'check:lv-dotdot' }); s = await L.state(page); ok(s.screen === 'check' && s.checkId === 'lv-dotdot', 'a check card opens');
   s = await click(page, s.checkOptions[0]); s = await click(page, 'Back to the game'); ok(s.screen === 'play', 'check card: answer, then Back to the game');
 
@@ -118,8 +119,10 @@ const esc = async (page) => { await page.keyboard.press('Escape'); await pause(3
   s = await click(bp, 'Back to the booth'); ok(s.screen === 'booth-attract', 'staff: Back to the booth');
   await bp.keyboard.down('Control'); await bp.keyboard.down('Alt'); await pause(150); await bp.keyboard.down('KeyS'); await pause(150); await bp.keyboard.up('KeyS'); await bp.keyboard.up('Alt'); await bp.keyboard.up('Control');
   s = await until(bp, (q) => q.screen === 'pin', 'PIN pad after Ctrl+Alt+S', 4000); ok(s.screen === 'pin', 'Ctrl+Alt+S asks for the PIN once one is set');
-  for (const d of '1111') await click(bp, d, { wait: 150 }); s = await click(bp, 'OK'); ok(s.screen === 'pin', 'pin pad: a wrong PIN stays on the pad');
-  await click(bp, 'Del'); for (const d of '2468') await click(bp, d, { wait: 150 }); s = await click(bp, 'OK'); ok(s.screen === 'staff', `pin pad: the right PIN opens the staff menu (${s.screen}: ${(s.screenText || '').slice(0, 80)})`);
+  // tap at a person's pace: each digit shows on the pad (one more dot) before the next tap
+  const tapPin = async (digits) => { for (let i = 0; i < digits.length; i++) { await click(bp, digits[i], { wait: 150 }); await until(bp, (q) => ((q.screenText || '').match(/•/g) || []).length === i + 1, `PIN digit ${i + 1} shows`, 3000); } };
+  await tapPin('1111'); s = await click(bp, 'OK'); ok(s.screen === 'pin' && /Wrong PIN/.test(s.screenText), 'pin pad: a wrong PIN stays on the pad and says so');
+  await click(bp, 'Del'); await tapPin('2468'); s = await click(bp, 'OK'); ok(s.screen === 'staff', `pin pad: the right PIN opens the staff menu (${s.screen}: ${(s.screenText || '').slice(0, 80)})`);
   s = await click(bp, "Clear today's top 10"); const b2 = JSON.parse(await bp.evaluate(() => localStorage.getItem('userland-booth'))); ok(b2.rows.length === 0, "staff: Clear today's top 10 empties the board");
   s = await click(bp, /^Sound: /); ok(!s.music && !s.sfx, 'staff: the Sound button turns sound off');
   s = await click(bp, /^Sound: /); ok(s.music && s.sfx, 'staff: the Sound button turns it back on');

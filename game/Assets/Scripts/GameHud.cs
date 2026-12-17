@@ -119,12 +119,11 @@ public sealed partial class Game
         if ((e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) && Time.frameCount <= promptFocusFrame + 1) { e.StopImmediatePropagation(); return; } // the Enter that opened the prompt
         if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)
         {
-            if (Beginner) { var bt = prompt.value; prompt.SetValueWithoutNotify(""); if (bt.Trim() == "") CoachNext(); else { PwdBefore = Pwd; int e0 = errs; RunCommand(bt, false); CoachAfter(bt, e0); } e.StopImmediatePropagation(); return; }
+            if (Beginner) { var bt = prompt.value; prompt.SetValueWithoutNotify(""); if (bt.Trim() == "") { if (coachSee) CoachNext(); else { prompt.Blur(); promptFocused = false; promptCloseFrame = Time.frameCount; } } else { PwdBefore = Pwd; int e0 = errs; RunCommand(bt, false); CoachAfter(bt, e0); } e.StopImmediatePropagation(); return; }
             var text = prompt.value; prompt.SetValueWithoutNotify(""); prompt.Blur(); promptFocused = false; promptCloseFrame = Time.frameCount; promptArmed = false;
             RunCommand(text, false); e.StopImmediatePropagation(); return;
         }
         if (e.keyCode == KeyCode.Tab) { prompt.SetValueWithoutNotify(Complete(prompt.value)); prompt.schedule.Execute(() => { PromptFocusable(true); prompt.Focus(); promptFocused = true; prompt.SelectRange(prompt.value.Length, prompt.value.Length); }); e.StopImmediatePropagation(); return; }
-        if (e.keyCode == KeyCode.Escape && Beginner) { prompt.Blur(); promptFocused = false; promptCloseFrame = Time.frameCount; e.StopImmediatePropagation(); ShowPause(); return; }
         if (e.keyCode == KeyCode.Escape) { prompt.Blur(); promptFocused = false; promptCloseFrame = Time.frameCount; promptArmed = false; e.StopImmediatePropagation(); return; }
         if (e.keyCode == KeyCode.UpArrow && history.Count > 0) { histPos = Mathf.Max(0, histPos - 1); prompt.SetValueWithoutNotify(history[histPos]); e.StopImmediatePropagation(); }
         if (e.keyCode == KeyCode.DownArrow && history.Count > 0) { histPos = Mathf.Min(history.Count, histPos + 1); prompt.SetValueWithoutNotify(histPos < history.Count ? history[histPos] : ""); e.StopImmediatePropagation(); }
@@ -179,7 +178,7 @@ public sealed partial class Game
         root.EnableInClassList("withpad", padVisible);
         promptHint.text = padVisible ? "Tap something, or Cmds, to build a command" : promptFocused ? "Type a command · Tab completes · Esc to walk again" : "E next to something builds a command · Enter types one";
         promptHint.style.display = S.learned.Count < 3 || padVisible ? DisplayStyle.Flex : DisplayStyle.None;
-        if (Beginner) { promptHint.text = "Type here, then press Enter  ·  Up arrow: your last command  ·  Esc: menu"; promptHint.style.display = DisplayStyle.Flex; }
+        if (Beginner) { promptHint.text = "Enter: open the terminal and run a command  ·  Esc: back to walking  ·  Up arrow: your last command"; promptHint.style.display = DisplayStyle.Flex; }
         RedrawConsole();
     }
 
@@ -197,7 +196,7 @@ public sealed partial class Game
         consoleBody.Clear(); int show = Beginner ? (root.ClassListContains("short") ? 4 : root.ClassListContains("phone") ? 6 : 9) : root.ClassListContains("short") ? 3 : root.ClassListContains("phone") ? 4 : 5;
         var last = consoleLines.Skip(Mathf.Max(0, consoleLines.Count - show)).ToList();
         for (int i = 0; i < last.Count; i++) { var l = Lbl(last[i].text, "line " + last[i].cls, consoleBody); if (i < last.Count - 2) l.AddToClassList("old"); }
-        if (last.Count == 0 && Beginner) Lbl("This is the terminal. Type here and press Enter.", "line", consoleBody);
+        if (last.Count == 0 && Beginner) Lbl("This is the terminal. Press Enter to type here.", "line", consoleBody);
         else if (last.Count == 0) Lbl("Welcome. Walk with the arrows, WASD, the pad or a gamepad.", "line", consoleBody);
     }
 
@@ -456,11 +455,12 @@ public sealed partial class Game
         var c = Card("help"); Lbl("How to play", "h2", c);
         if (Beginner)
         {
-            Lbl("You'll learn Linux from the very first command. Linux is run by typing commands into a terminal: the bar at the bottom of the screen.", "p", c);
-            Lbl("How each lesson works", "h3", c); Lbl("The card at the top says what a command does and exactly what to type. Type it in the terminal and press Enter (or tap Type it for me, then press Enter). The card then explains what happened. Press Enter again, or Next, to go on.", "p", c);
+            Lbl("Your mission: the owner of this computer has vanished, and you're taking it over. On the way you'll learn Linux from the very first command.", "p", c);
+            Lbl("Walk and type", "h3", c); Lbl("Walk with the arrow keys or WASD, the on-screen pad, a gamepad, or by clicking a spot. Press Enter to open the terminal at the bottom and type a command; press Esc to go back to walking.", "p", c);
+            Lbl("How each lesson works", "h3", c); Lbl("The card at the top says what to do: walk to the yellow marker, or press Enter and type the command it shows (or tap Type it for me). The card then explains what happened. Press Enter, or Next, to go on.", "p", c);
             Lbl("Challenges", "h3", c); Lbl("After a few commands, a challenge asks for a result without showing the command. Stuck? Tap Hint once for a clue, twice for the answer. An answer you needed comes back later as a question.", "p", c);
-            Lbl("Moving", "h3", c); Lbl("You don't need to walk: cd moves you between folders, and the world follows. You can still click a spot to walk there.", "p", c);
-            Lbl("Keys", "h3", c); Lbl("Enter runs a command · Up arrow brings back your last command · Tab completes a name · Esc opens the menu. The ? and Book buttons give a hint and the commands you've learned.", "p", c);
+            Lbl("Folders are places", "h3", c); Lbl("Every place in the world is a folder. Walking into one is the same as cd: the top bar shows where you are. cd moves you without walking.", "p", c);
+            Lbl("Keys", "h3", c); Lbl("Arrows or WASD walk · Enter opens the terminal, then runs a command · in the terminal, Up arrow brings back your last command and Tab completes a name · Esc goes back to walking, and Esc while walking opens the menu. The ? and Book buttons give a hint and the commands you've learned.", "p", c);
             Btn("Back", Back, "btn-primary", El("btns", c)); FocusFirst(); return;
         }
         if (InsideLinux)

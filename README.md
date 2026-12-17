@@ -23,17 +23,19 @@
 
 **Learn Linux from your very first command.** For people who have never used a terminal. Each level adds a few real commands on top of the last, in the order beginner courses teach them (see [`docs/beginner-ladder.md`](docs/beginner-ladder.md)). Levels 1 to 3 are ready; levels 4 to 10 are planned.
 
+**The mission:** the owner of this computer has vanished, and you're the new user. Take it over: learn to talk to it (level 1), map it, hidden folder and all (level 2), and read the notes the owner left behind (level 3).
+
 | Level | You learn | Commands |
 | --- | --- | --- |
-| 1. Hello, terminal | What a terminal and a command are; who and where you are | `whoami`, `pwd`, `clear` |
-| 2. Look around | Folders, files, paths, home and hidden names | `ls`, `ls -a`, `cd DIR`, `cd ..`, `cd` |
-| 3. Read | Reading short and long files | `cat`, `less`, `head` |
+| 1. Wake up | What a terminal and a command are; who and where you are | `whoami`, `pwd`, `clear` |
+| 2. Explore | Folders, files, paths, home and hidden names | `ls`, `ls -a`, `cd DIR`, `cd ..`, `cd` |
+| 3. Read the notes | Reading short and long files | `cat`, `less`, `head` |
 
 Adventure · Linux · about 10 minutes for levels 1 to 3 · 1 player · keyboard (mouse, touch and gamepad for the rest).
 
 ## What you'll learn
 
-Every new command is three short beats in the coach card at the top: **Learn** (what it does, in one sentence, and exactly what to type), **Try** (type it in the terminal at the bottom, or tap **Type it for me** and press Enter), **See** (what happened, explained). After a few commands, a **challenge** asks for a result without showing the command; **Hint** gives a clue, then the answer. An answer you needed comes back later as a question, and each level ends on a card with what you can now do, one question, and the real commands with their man pages.
+Every new command is three short beats in the coach card at the top: **Learn** (what it does, in one sentence, and exactly what to type), **Try** (press Enter to open the terminal at the bottom and type it, or tap **Type it for me** and press Enter), **See** (what happened, explained). After a few commands, a **challenge** asks for a result without showing the command; **Hint** gives a clue, then the answer. An answer you needed comes back later as a question, and each level ends on a card with what you can now do, one question, and the real commands with their man pages.
 
 Every command and claim is checked against its man page; see [`docs/facts.md`](docs/facts.md).
 
@@ -43,17 +45,18 @@ The lock-plate area (who can use a file) becomes level 7, and the old Unit Vault
 
 Open `userland.html` in Chrome, Edge or Firefox. It's one offline file: no network, no install.
 
-**Your goal:** finish levels 1 to 3. The terminal at the bottom already has the cursor: read the card, type, press Enter. Press Enter on an empty line (or Next) to go on.
+**Your goal:** finish the mission (levels 1 to 3). The card at the top always says what to do next: walk to the yellow marker, or press Enter and type the command it shows. After the card explains what happened, press Enter (or Next) to go on.
 
-You don't need to walk: `cd` moves you between folders and the world follows. In these levels the keyboard belongs to the terminal, as on a real machine, so the arrows bring back earlier commands. Clicking the map, the on-screen pad or a gamepad still walks.
+Every place in the world is a folder: walking into the garden is the same as `cd garden`, and the top bar shows where you are.
 
 | Key | Does |
 | --- | --- |
-| Letters, Enter | Type a command and run it |
-| Enter on an empty line | Next step (after the card explains) |
-| Up / Down | Earlier commands |
-| Tab | Complete a file or folder name |
-| Esc | Menu |
+| Arrows or WASD | Walk (also: click a spot, the on-screen pad, a gamepad) |
+| Enter | Open the terminal; in the terminal, run the command |
+| Enter (after the card explains) | Next step |
+| Esc | In the terminal: back to walking. While walking: menu |
+| Up / Down, in the terminal | Earlier commands |
+| Tab, in the terminal | Complete a file or folder name |
 | In `less` | Space down a screen, b back, arrows a line, q quit |
 
 The **?** button gives a hint and **Book** lists what you've learned.
@@ -106,12 +109,12 @@ node tests/run-all.cjs levels ui # some groups
 
 | Group | Checks |
 | --- | --- |
-| `levels` | Levels 1 to 3 the way a newcomer plays them, with real keys: the welcome, the terminal already holding the cursor, a typo's friendly note, Type it for me, every step's explanation, challenges without commands, Hint twice and the comeback question, `less` with Space, b and q, `head`, the level cards and their man-page links, the book, a later command and `cd` outside home refused, Esc for the menu |
+| `levels` | Levels 1 to 3 the way a newcomer plays them, with real keys: the welcome, the arrow keys walking to the marker, Enter opening the terminal, walking into folders, a typo's friendly note, Type it for me, every step's explanation, challenges without commands, Hint twice and the comeback question, `less` with Space, b and q, `head`, the level cards and their man-page links, the book, a later command and `cd` outside home refused, Esc back to walking, then Esc for the menu |
 | `area1` (by name only) | The lock-plate area start to finish: the welcome, no command or typing buttons, README by keyboard, root's chest, door.sh (wrong locks say why; your run lock opens it, with `chmod u+x`), the incident with no steps, its clues, deploy.sh's cause and the group's run lock, the gate's row question, the end card and its question, the comeback question, the book; tap to use; everyone's run lock as a mistake that comes back |
 | `booth` | Attract screen, the booth route (levels 1 to 3) to the end card and its question, initials and the top 10, idle reset, the staff PIN |
-| `ui` | Keys in the terminal (letters type and never trigger game keys, Enter runs, Tab completes, Up recalls, Esc opens the menu and the key that closes a screen never reaches the terminal), clicking a file, hint, book, menu, theme and motion that persist, reduced motion, saves across reloads |
+| `ui` | Keys in the terminal (letters type and never trigger game keys, Enter runs, Tab completes, Up recalls, the arrows walk while the terminal is closed, Esc goes back to walking then opens the menu, and the key that closes a screen never reaches the terminal), clicking a file, hint, book, menu, theme and motion that persist, reduced motion, saves across reloads |
 | `controls` | Every button on every screen clicked with the mouse (title, settings, menu, hint, book, the pad, the coach card's Type it for me and Next, the level card's question and next-level button, a question card, save (through the end card) and start over, booth end, staff and PIN), Esc on every screen, and the music and sound effects measured at the speakers |
-| `gamepad` | Stick, d-pad, A, B, Start on a standard gamepad; typing, Up and Esc in the terminal |
+| `gamepad` | Stick, d-pad, A, B, Start on a standard gamepad; Enter, typing, Up and Esc in the terminal |
 | `offline` | The CSP, no network, file size, and the QR codes against the reference encoder |
 | `sizes-dark`, `sizes-light` | 8 screen sizes from 390×844 to 2560×1440, every screen (the coach card's steps and challenge, `less`, a level card, a question card, the end cards), with and without the pad: nothing off the edge, clipped, too small or missing a glyph |
 
