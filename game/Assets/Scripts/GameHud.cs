@@ -36,17 +36,18 @@ public sealed partial class Game
 
         // top bar: memory, where you are, menu buttons
         var bar = El("topbar", hudLayer); bar.pickingMode = PickingMode.Ignore;
-        var leftCol = El("leftcol", bar); leftCol.pickingMode = PickingMode.Ignore;
+        var leftCol = hudLeftCol = El("leftcol", bar); leftCol.pickingMode = PickingMode.Ignore;
         var chips = El("chips", leftCol); chips.pickingMode = PickingMode.Ignore;
         var memChip = El("chip", chips); Lbl("MEM", "bold", memChip).style.marginRight = 6; memRow = El(null, memChip); memRow.style.flexDirection = FlexDirection.Row;
         var pathChip = El("chip", chips); pathLabel = Lbl("/home/you", "mono", pathChip);
         var timerChip = El("chip", chips); timerLabel = Lbl("0:00", "mono", timerChip); timerChip.name = "timerchip";
         var btns = El("topbtns", bar);
         Btn("?", ShowHint, "btn-small", btns).tooltip = "Hint (H)";
-        Btn("Book", ShowBook, "btn-small", btns).tooltip = "Ability book (B)";
+        Btn("Book", ShowBook, "btn-small", btns).tooltip = (Quest ? "Command Book" : "Ability book") + " (B)";
         Btn("Menu", () => { if (screen == "play") ShowPause(); }, "btn-small", btns).tooltip = "Menu (Esc)";
 
         BuildGuide(leftCol);
+        if (Quest) { qHud = Lbl("", "qhud", leftCol); qHud.pickingMode = PickingMode.Ignore; } // the goal line, in the flow under the chips so nothing slides under it
         toastWrap = El("toast", hudLayer); toastWrap.pickingMode = PickingMode.Ignore; toastLabel = Lbl("", null, toastWrap); toastWrap.AddToClassList("hidden");
 
         // console and prompt
@@ -207,6 +208,14 @@ public sealed partial class Game
     void UpdateLabels()
     {
         labelTexts.Clear(); int n = 0; var panel = root.panel; if (panel == null || screen == "title") { foreach (var l in labelPool) l.style.display = DisplayStyle.None; return; }
+        // labels never sit on each other or under the HUD: each one moves up or down a line to a free spot, or hides
+        var taken = new List<Rect>(); var full = root.worldBound;
+        foreach (var e in hudLayer.Query<VisualElement>().ToList())
+        {
+            if (e == hudLayer) continue; var wb = e.worldBound; if (float.IsNaN(wb.x) || wb.width < 2 || wb.height < 2 || wb.width * wb.height > 0.5f * full.width * full.height) continue;
+            bool shown = true; for (var p = e; p != null && shown; p = p.parent) shown = p.resolvedStyle.display != DisplayStyle.None && p.resolvedStyle.visibility != Visibility.Hidden && p.resolvedStyle.opacity > 0.05f;
+            if (shown && (e.resolvedStyle.backgroundColor.a > 0.3f || e is Button)) taken.Add(wb);
+        }
         void Place(Vector3 world, string text, string cls)
         {
             var sp = cam.WorldToScreenPoint(world); if (sp.z < 0) return;
@@ -216,14 +225,22 @@ public sealed partial class Game
             if (n >= labelPool.Count) { var nl = Lbl("", "wlabel", labelsLayer); nl.pickingMode = PickingMode.Ignore; labelPool.Add(nl); }
             var lb = labelPool[n++]; lb.text = text; lb.style.display = DisplayStyle.Flex;
             lb.EnableInClassList("pid", cls == "pid"); lb.EnableInClassList("lit", cls == "lit"); lb.EnableInClassList("use", cls == "use");
-            float w = Mathf.Max(lb.resolvedStyle.width, text.Length * 7.5f + 12);
-            lb.style.left = Mathf.Clamp(pp.x - w / 2, 2, size.width - w - 2); lb.style.top = Mathf.Clamp(pp.y - 22, 2, size.height - 24);
+            float w = Mathf.Max(lb.resolvedStyle.width, text.Length * 8f + 14), h = Mathf.Max(lb.resolvedStyle.height, 20f);
+            float x = Mathf.Clamp(pp.x - w / 2, 2, size.width - w - 2), y0 = Mathf.Clamp(pp.y - 22, 2, size.height - 24);
+            Rect spot = default; bool found = false;
+            foreach (var dy in new[] { 0f, -h - 2, h + 2, -2 * h - 4 })
+            {
+                var r = new Rect(full.x + x, full.y + y0 + dy, w, h); if (r.yMin < full.yMin || r.yMax > full.yMax) continue;
+                if (!taken.Any(t => t.Overlaps(r))) { spot = r; found = true; break; }
+            }
+            if (!found) { lb.style.display = DisplayStyle.None; n--; return; }
+            taken.Add(spot); lb.style.left = spot.x - full.x; lb.style.top = spot.y - full.y;
             labelTexts.Add(text);
         }
         foreach (var m in mobs) if (!m.hidden && Vector2.Distance(m.pos, hero) < 12) Place(W3(m.pos + new Vector2(0, .25f), m.kind == "fork" && m.parent ? 1.45f : 1.1f), m.label != null ? m.label + " · " + m.pid : m.kind == "fork" ? "PID " + m.pid + " · PPID " + m.ppid : m.pid, "pid");
         bool showAll = Time.time < labelsUntil;
         var near = screen == "play" ? NearUsable() : null; // what E would use now: labelled "E · name"
-        foreach (var t in things)
+        foreach (var t in near != null ? things.OrderBy(x => x == near ? 0 : 1) : things.AsEnumerable())
         {
             if (t.hidden || t.kind is "item" or "mem" or "scroll" or "exit") continue;
             if (!(showAll && InZone(t.t, zone) || t == near || t.lit)) continue;
@@ -232,7 +249,7 @@ public sealed partial class Game
             Place(W3(TileCenter(t.t), t.kind == "hydra" ? 1.9f : t.kind is "plate" or "hatch" ? .55f : 1.2f), text, t == near ? "use" : t.lit ? "lit" : "");
         }
         if (mapName == "vault" && bossGo && Vector2.Distance(bossPos, hero) < 12) Place(W3(bossPos + new Vector2(0, 1.1f), 3.0f), "hungd.service · " + UnitState("hungd.service"), Flag("boss") ? "" : "pid");
-        if (mapName == "vault") foreach (var (ch, unit, x, y) in new[] { ('A', "hall.service", 20, 32), ('C', "bridge.service", 30, 18), ('D', "lamp.service", 20, 13) })
+        if (mapName == "vault" && !Quest) foreach (var (ch, unit, x, y) in new[] { ('A', "hall.service", 20, 32), ('C', "bridge.service", 30, 18), ('D', "lamp.service", 20, 13) })
                 if (Vector2.Distance(new Vector2(x, -y), hero) < 3.2f) Place(W3(new Vector2(x, -y - .5f), 1.5f), unit + " · " + UnitState(unit), "");
         if (mapName == "vault" && Flag("inc1") && Vector2.Distance(new Vector2(10, -2), hero) < 8) Place(W3(new Vector2(10.5f, -2.5f), 1.2f), "exit.service · " + UnitState("exit.service"), Flag("inc1-fixed") ? "" : "pid");
         if (mapName == "bazaar" && Flag("inc2") && Vector2.Distance(new Vector2(8, -31), hero) < 8) Place(W3(new Vector2(8.5f, -31.5f), 1.6f), "lantern.service · " + UnitState("lantern.service"), Flag("inc2-fixed") ? "" : "pid");
@@ -402,18 +419,18 @@ public sealed partial class Game
         Lbl("Save slots", "h3", c);
         for (int i = 1; i <= 3; i++)
         {
-            int n = i; var d = ReadSlot(n); var row = El("kv", c);
+            int n = i; var d = ReadSlot(n); var row = El("kv", c); row.AddToClassList("slotrow");
             if (d == null) { Lbl($"Slot {n} · empty", null, row); Btn("New game", () => NewGame(n), "btn-primary", row); }
             else
             {
                 Lbl($"Slot {n} · {d.learned.Count} commands · {(int)(d.seconds / 60)} min · {d.saved}", null, row);
-                var bb = El(null, row); bb.style.flexDirection = FlexDirection.Row;
+                var bb = El("slotbtns", row); bb.style.flexDirection = FlexDirection.Row;
                 Btn("Continue", () => Continue(n), "btn-primary", bb);
                 Btn("Start over", () => ConfirmStartOver(n), null, bb);
             }
         }
         var btns = El("btns", c);
-        Btn("How to play", ShowHelp, null, btns); Btn("Ability book", ShowBook, null, btns); Btn("Settings", ShowSettings, null, btns);
+        Btn("How to play", ShowHelp, null, btns); Btn(Quest ? "Command Book" : "Ability book", ShowBook, null, btns); Btn("Settings", ShowSettings, null, btns);
         Lbl($"v{Content.Version} · works offline · L light or dark · M pause motion · Built with Unity · every fact checked against the man pages and the RHEL 10 docs", "small", c);
         synth.Music("home"); FocusFirst();
     }
@@ -429,7 +446,7 @@ public sealed partial class Game
         if (screen == "play") SaveGame(); else if (screen is not ("settings" or "book" or "hint" or "help" or "menu")) return;
         var c = Card("menu"); Lbl("Paused", "h2", c); Lbl("You are in " + Pwd + ".", "p", c);
         var b = El("btns stack", c); b.style.flexDirection = FlexDirection.Column;
-        Btn("Resume", Resume, "btn-primary", b); Btn("Hint: where next?", ShowHint, null, b); Btn("Ability book", ShowBook, null, b);
+        Btn("Resume", Resume, "btn-primary", b); Btn("Hint: where next?", ShowHint, null, b); Btn(Quest ? "Command Book" : "Ability book", ShowBook, null, b);
         Btn("Settings", ShowSettings, null, b); Btn("How to play", ShowHelp, null, b);
         if (!booth) Btn("Save and go to the title screen", () => { SaveGame(); ShowRecap("quit"); }, null, b);
         FocusFirst();
@@ -439,14 +456,14 @@ public sealed partial class Game
     {
         var c = Card("settings"); Lbl("Settings", "h2", c);
         void Row(string label, string value, Action next) { var r = El("kv", c); Lbl(label, null, r); Btn(value, () => { next(); ShowSettings(); }, null, r); }
-        Row("Difficulty", cfg.difficulty == "expert" ? "Expert" : "Easy", () => { cfg.difficulty = cfg.difficulty == "expert" ? "easy" : "expert"; });
+        if (!Quest) Row("Difficulty", cfg.difficulty == "expert" ? "Expert" : "Easy", () => { cfg.difficulty = cfg.difficulty == "expert" ? "easy" : "expert"; });
         Row("Theme (L)", cfg.theme == "light" ? "Light" : "Dark", () => { cfg.theme = cfg.theme == "light" ? "dark" : "light"; ApplyTheme(); });
         Row("Motion (M)", cfg.motion ? "On" : "Paused", () => { cfg.motion = !cfg.motion; cfg.motionSet = true; });
         Row("Music", cfg.music ? "On" : "Off", () => { cfg.music = !cfg.music; synth.SetMusic(cfg.music); });
         Row("Sound effects", cfg.sfx ? "On" : "Off", () => { cfg.sfx = !cfg.sfx; synth.sfxOn = cfg.sfx; });
         Row("On-screen pad", cfg.pad == "auto" ? "Auto (touch screens)" : cfg.pad == "on" ? "Always" : "Off", () => { cfg.pad = cfg.pad == "auto" ? "on" : cfg.pad == "on" ? "off" : "auto"; });
         SaveSettings();
-        Lbl(InsideLinux ? "Easy: the Goal box says what to do and a yellow marker points the way. Expert: only the goal, no marker." : "Easy: the Goal box shows a command the first time you need it, then only its form; a yellow arrow points the way; runaways can't hurt you. Expert: only the goal, and runaways cost memory.", "small", c);
+        if (!Quest) Lbl(InsideLinux ? "Easy: the Goal box says what to do and a yellow marker points the way. Expert: only the goal, no marker." : "Easy: the Goal box shows a command the first time you need it, then only its form; a yellow arrow points the way; runaways can't hurt you. Expert: only the goal, and runaways cost memory.", "small", c);
         Lbl("Pause motion stops the water, the bobbing and the camera glide. The game respects your system's reduced-motion setting.", "small", c);
         Btn("Back", Back, "btn-primary", El("btns", c)); FocusFirst();
     }
@@ -460,7 +477,8 @@ public sealed partial class Game
             Lbl("Walk", "h3", c); Lbl("Arrow keys or WASD, the on-screen pad, a gamepad, or click a spot. Walk into things, or press E or Enter next to them, to use them.", "p", c);
             Lbl("Learn at shrines", "h3", c); Lbl("Glowing shrines teach one command each. Type it once and it goes into your Command Book (B). Shrines are the only place the game shows a command.", "p", c);
             Lbl("Answer what's in your way", "h3", c); Lbl("Things in your way ask a question, not a command: a lost ghost asks where you are. A small terminal opens; type the command that answers and press Enter. A wrong command explains what it does instead. Esc leaves.", "p", c);
-            Lbl("Area 1", "h3", c); Lbl("Break the three seals on the garden gate, open it with cd, and beat the Glitch in the garden. The ? button says where to go next.", "p", c);
+            Lbl("Ten areas", "h3", c); Lbl("Each area has its shrines, the things in its way, a gate that opens to a command once every seal is broken, and a boss that asks three questions. The area card's button takes you on to the next area; so does Go in the Command Book. The top line always says what to do next, and the ? button says where.", "p", c);
+            Lbl("Long pages", "h3", c); Lbl("less, man and top show a page at a time inside the box: Space for the next page, b to go back, q to quit (or the buttons).", "p", c);
             Btn("Back", Back, "btn-primary", El("btns", c)); FocusFirst(); return;
         }
         if (Beginner)

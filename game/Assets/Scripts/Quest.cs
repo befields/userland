@@ -4,102 +4,99 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-// Area 1 as a free-roaming quest. You walk anywhere; nothing on screen asks you to type. Glowing shrines teach one
-// command each (the only place the game shows a command) and put it in your Command Book. Things in your way ask a
-// question, not a command: a lost ghost asks where you are. Walk into one (or press E) and a small terminal opens right
-// there; answer with a command you learned somewhere else, and it clears. Three seals lock the garden gate; cd opens
-// it; the Glitch waits in the garden.
+// Userland as a free-roaming quest in ten areas (the areas are in QAreas.cs, the quest's own shell in QShell.cs). You
+// walk anywhere; nothing on screen asks you to type. Glowing shrines teach one command each (the only place the game
+// shows a command) and put it in your Command Book. Things in your way ask a question, not a command. Walk into one (or
+// press E) and a small terminal opens right there; answer with a command you learned somewhere else, and it clears.
+// When every seal of an area is broken its gate opens to a command, and a boss asks three questions in a row.
 public partial class Game
 {
     public const bool Quest = true;
 
     sealed class QSpot
     {
-        public string id, kind, name, cmd, learn, practice, does, ask, need, see, seal, where; public Vector2Int at;
+        public string id, kind, name, cmd, learn, practice, ask, need, see, seal, where, map, travel, path, answer; public Vector2Int at; public char tile; public Vector2Int[] tiles; public int area;
         public Func<string, bool> ok;
     }
-
-    // what each command does, in a few words (the nudge after a wrong answer, and the Command Book)
-    static readonly Dictionary<string, string> QDoes = new()
-    {
-        ["whoami"] = "prints your user name", ["pwd"] = "prints the folder you're in", ["ls"] = "lists what's in a folder",
-        ["cd"] = "moves you into another folder", ["clear"] = "clears the screen", ["cat"] = "prints a file", ["help"] = "lists the commands you can use here",
-    };
-    static readonly string[] QCommands = { "whoami", "pwd", "ls", "cd" };
-
-    static readonly QSpot[] QSpots =
-    {
-        new QSpot { id = "shrine-whoami", kind = "shrine", name = "Shrine of whoami", cmd = "whoami", at = new(31, 36), where = "in the north-west corner of the house",
-            learn = "Every Linux user has a user name. whoami prints yours: who the computer thinks you are.", practice = "whoami",
-            see = "That's you: your user name is you [B1]." },
-        new QSpot { id = "shrine-pwd", kind = "shrine", name = "Shrine of pwd", cmd = "pwd", at = new(45, 40), where = "in the south-east corner of the house",
-            learn = "You're always in a folder. pwd (print working directory) prints which one, as a path: each / goes one folder deeper.", practice = "pwd",
-            see = "/home/you: the folder you is inside the folder home. That's your home folder [B2]." },
-        new QSpot { id = "shrine-ls", kind = "shrine", name = "Shrine of ls", cmd = "ls", at = new(40, 41), where = "by the south wall of the house",
-            learn = "ls lists what's in the folder you're in. A name ending in / is a folder.", practice = "ls",
-            see = "README and todo.txt are files; garden/ is a folder [B5]." },
-        new QSpot { id = "shrine-cd", kind = "shrine", name = "Shrine of cd", cmd = "cd", at = new(45, 35), where = "in the north-east corner of the house",
-            learn = "cd (change directory) moves you into a folder: cd, a space, then the folder's name, like cd garden. cd on its own takes you home.", practice = "cd",
-            see = "cd on its own goes home. You're already home, so you stayed put. Remember cd FOLDER for later [B6]." },
-
-        new QSpot { id = "guard", kind = "guard", name = "gatekeeper", cmd = "whoami", seal = "seal-guard", at = new(44, 38), where = "on the east side of the house",
-            ask = "\"Halt! Nobody passes without a name. Who are you, according to this computer?\"", need = "The gatekeeper wants your user name.",
-            ok = l => l == "whoami", see = "\"Ah, you. Pass, friend.\" The first seal breaks." },
-        new QSpot { id = "ghost", kind = "ghost", name = "lost ghost", cmd = "pwd", seal = "seal-ghost", at = new(32, 39), where = "on the west side of the house",
-            ask = "\"I'm lost... Which folder are we in? Tell me the whole path.\"", need = "The ghost wants the path of the folder you're in.",
-            ok = l => l == "pwd", see = "\"/home/you... home at last!\" The ghost fades away, smiling. The second seal breaks." },
-        new QSpot { id = "crate", kind = "crate", name = "sealed crate", cmd = "ls", seal = "seal-crate", at = new(34, 35), where = "near the north wall, west of the gate",
-            ask = "The label says: \"I open for whoever lists everything in this folder.\"", need = "The crate wants a list of what's in this folder.",
-            ok = l => l == "ls" || l.StartsWith("ls "), see = "The crate pops open. The third seal breaks." },
-        new QSpot { id = "gate", kind = "gate", name = "garden gate", cmd = "cd", at = new(37, 33), where = "in the middle of the north wall",
-            ask = "The three seals are broken. \"I open for whoever changes directory into the garden.\"", need = "Move into the garden folder with cd and the folder's name.",
-            ok = l => l == "cd garden" || l == "cd garden/", see = "The gate swings open and you step through into the garden." },
-        new QSpot { id = "glitch", kind = "glitch", name = "the Glitch", at = new(38, 26), where = "in the middle of the garden" },
-    };
-    static readonly (string ask, string cmd, string need)[] GlitchRounds =
-    {
-        ("\"WHO... ARE... YOU?\"", "whoami", "The Glitch wants your user name."),
-        ("\"WHERE... ARE... WE?\"", "pwd", "The Glitch wants the path of the folder you're in."),
-        ("\"WHAT'S... HERE?\"", "ls", "The Glitch wants a list of what's in this folder."),
-    };
-    static readonly HashSet<string> QKinds = new() { "shrine", "guard", "ghost", "crate", "gate", "glitch" };
+    static readonly HashSet<string> QKinds = new() { "shrine", "guard", "ghost", "crate", "gate", "glitch", "imp", "golem", "bird", "sage", "frog", "boss", "qfile" };
 
     QSpot QSpotOf(Thing t) => QSpots.FirstOrDefault(s => s.id == t.qid);
-    bool Learned(string cmd) => Flag("q:learn:" + cmd);
-    int SealsBroken => QSpots.Count(s => s.seal != null && Flag("q:" + s.seal));
-    int LearnedCount => QCommands.Count(Learned);
-    bool GateOpenQ => Flag("q:gate");
-    bool GlitchBeaten => Flag("q:boss");
-    int GlitchRound => Mathf.Clamp(int.TryParse(FlagValue("q:boss-round", "0"), out var v) ? v : 0, 0, GlitchRounds.Length);
+    bool Learned(string key) => Flag("q:learn:" + key);
+    static string GateFlag(int n) => n == 1 ? "q:gate" : "q:gate:" + n;
+    static string BossFlag(int n) => n == 1 ? "q:boss" : "q:boss:" + n;
+    static string RoundFlag(int n) => n == 1 ? "q:boss-round" : "q:boss-round:" + n;
+    static string DoneFlag(int n) => "area-done:" + n;
+    bool Unlocked(int n) => n <= 1 || Flag(DoneFlag(n - 1));
+    int CurArea { get { for (int n = 1; n <= 10; n++) if (!Flag(DoneFlag(n))) return n; return 10; } }
+    bool AllDone => Flag(DoneFlag(10));
+    int SealsOf(int n) => QSpots.Count(s => s.area == n && s.seal != null && Flag("q:" + s.seal));
+    int SealsN(int n) => QSpots.Count(s => s.area == n && s.seal != null);
+    int LearnedOf(int n) => QAreaOf(n).keys.Count(Learned);
+    int RoundOf(int n) => Mathf.Clamp(int.TryParse(FlagValue(RoundFlag(n), "0"), out var v) ? v : 0, 0, QRounds[n].Length);
+    IEnumerable<string> QAllKeys() => QAreas.SelectMany(a => a.keys);
+    static string Up1(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0]) + s.Substring(1);
+    QSpot QBossOf(int n) => QSpots.First(s => s.area == n && (s.kind == "glitch" || s.kind == "boss"));
+    QSpot QGateOf(int n) => QSpots.First(s => s.area == n && s.kind == "gate");
+    // area 1, by its old names (tests and saves use them)
+    int SealsBroken => SealsOf(1);
+    int LearnedCount => LearnedOf(1);
+    bool GateOpenQ => Flag(GateFlag(1));
+    bool GlitchBeaten => Flag(BossFlag(1));
+    int GlitchRound => RoundOf(1);
+    string QThingsKey() => CurArea + ":" + SealsOf(CurArea) + ":" + string.Join("", Enumerable.Range(1, 10).Select(n => Flag(GateFlag(n)) ? "1" : "0"));
 
     // ---------- the world ----------
-    void QPlace()
+    void QPlace(string map)
     {
-        foreach (var s in QSpots) { var t = AddThing('q', s.kind, s.name, s.at); t.qid = s.id; }
+        foreach (var s in QSpots.Where(x => x.map == map)) { var t = AddThing('q', s.kind, s.name, s.at); t.qid = s.id; }
     }
-    bool QShow(Thing t) => t.kind switch
+    bool QShow(Thing t)
     {
-        "guard" or "ghost" or "crate" => !Flag("q:" + QSpotOf(t)?.seal),
-        "gate" => !GateOpenQ,
-        "glitch" => !GlitchBeaten,
-        _ => true,
-    };
+        var s = QSpotOf(t); if (s == null || !Unlocked(s.area)) return false;
+        return t.kind switch
+        {
+            "shrine" => true,
+            "gate" => !Flag(GateFlag(s.area)),
+            "glitch" or "boss" => !Flag(BossFlag(s.area)),
+            "qfile" => QFileHere(s.path),
+            _ => !Flag("q:" + s.seal),
+        };
+    }
+    bool QFileHere(string path) { QEnsureShell(); return QExists(path); }
     string QLabel(Thing t)
     {
         var s = QSpotOf(t); if (s == null) return t.name;
         if (t.kind == "shrine") return Learned(s.cmd) ? "shrine · " + s.cmd + " ✓" : "shrine · " + s.cmd;
-        if (t.kind == "gate") return SealsBroken < 3 ? $"garden gate · {SealsBroken} of 3 seals broken" : "garden gate · unsealed";
-        if (t.kind == "glitch") return "the Glitch";
+        if (t.kind == "gate") { int b = SealsOf(s.area), n = SealsN(s.area); return b < n ? $"{s.name} · {b} of {n} seals broken" : s.name + " · unsealed"; }
         return s.name;
     }
     bool QLit(Thing t) => t.kind == "shrine" ? !Learned(QSpotOf(t)?.cmd ?? "") : QShow(t);
 
+    // the gate a gate tile belongs to (on this map)
+    QSpot QGateAt(Vector2Int n)
+    {
+        char c = grid[n.x, n.y];
+        return QSpots.FirstOrDefault(s => s.kind == "gate" && s.map == mapName && s.tile == c && (s.tiles == null || s.tiles.Contains(n)));
+    }
+    public bool QGateOpen(char g) => g switch
+    {
+        'U' => Flag(GateFlag(1)), 'G' => Flag(GateFlag(3)), 'Q' => Flag(GateFlag(8)), 'D' => Flag(GateFlag(10)), 'A' => true,
+        >= '4' and <= '9' => Flag(GateFlag(g - '0')), _ => false,
+    };
+    bool QRevealed(int x, int y)
+    {
+        if (mapName != "overworld") return Flag("reveal:" + x + "," + y);
+        if (x >= 48 && x <= 49 && y >= 14 && y <= 21) return Flag(DoneFlag(2)); // the hidden path from the garden up to .trash
+        if (y == 38 && x >= 47 && x <= 49) return Flag(GateFlag(2));            // the hedge in front of .cache
+        return false;
+    }
+
     float qBumpT;
     void QBump(Vector2Int n)
     {
-        if (!Quest || mapName != "overworld" || Time.time < qBumpT || screen != "play") return;
+        if (!Quest || Time.time < qBumpT || screen != "play") return;
         var t = things.FirstOrDefault(x => !x.hidden && x.t == n && QKinds.Contains(x.kind));
-        if (t == null && Cell(n.x, n.y) == 'U') t = things.FirstOrDefault(x => x.kind == "gate" && !x.hidden);
+        if (t == null && n.x >= 0 && n.y >= 0 && n.x < W && n.y < H) { var g = QGateAt(n); if (g != null) t = things.FirstOrDefault(x => x.qid == g.id && !x.hidden); }
         if (t == null) return;
         qBumpT = Time.time + .8f; Interact(t);
     }
@@ -109,23 +106,28 @@ public partial class Game
         if (!Quest) return false;
         var s = QSpotOf(t);
         if (s != null) { QOpen(s); return true; }
-        if (t.kind is "stone" or "sign" or "log") { Say(t.name + " is a file. You'll learn to read files in area 2.", ""); return true; }
+        if (t.kind is "stone" or "sign" or "log") { Say(t.name + " is a file. " + (Learned("cat") ? "Read it with cat in any pop-up terminal." : "You'll learn to read files in area 3."), ""); return true; }
         return false;
     }
 
     // ---------- the pop-up terminal ----------
-    QSpot qNow; int qWrong; TextField qField; Label qAsk, qOut, qNote, qPs; VisualElement qBookBox, qBtns; bool qDone; List<string> qCap;
+    QSpot qNow; int qWrong; TextField qField; Label qAsk, qOut, qNote, qPs; VisualElement qBookBox, qBtns; bool qDone; string qTravelOnClose;
+    List<string> qPager; int qPagerTop; string qPagerName; Action qPagerThen; const int QPage = 12;
     public string qTitle = "", qAskText = "", qNoteText = "", qOutText = "";
+    public bool QPaging => qPager != null;
+    List<string> qCap; // the old shell's capture hook (unused by the quest's own shell)
 
     void QOpen(QSpot s)
     {
-        qNow = s; qWrong = 0; qDone = false;
+        QEnsureShell();
+        qNow = s; qWrong = 0; qDone = false; qPager = null; qPagerThen = null; qTravelOnClose = null;
+        qCwd = Content.Zones.FirstOrDefault(z => InZone(s.at, z))?.path ?? Pwd; // you answer in the folder where the thing stands
         var c = Card("talk", false); c.AddToClassList("talkcard");
-        Lbl(s.kind == "shrine" ? s.name : s.kind == "glitch" ? "The Glitch" : char.ToUpper(s.name[0]) + s.name.Substring(1), "h2", c);
+        Lbl(s.kind is "shrine" or "qfile" ? s.name : Up1(s.name), "h2", c);
         qAsk = Lbl("", "p talkask", c);
         qOut = Lbl("", "mono talkout", c);
         qNote = Lbl("", "p talknote", c);
-        var row = El("talkrow", c); qPs = Lbl("you@userland $", "talkps", row);
+        var row = El("talkrow", c); qPs = Lbl(QPrompt(), "talkps", row);
         qField = new TextField(); qField.AddToClassList("talkfield"); row.Add(qField);
         qField.RegisterCallback<KeyDownEvent>(QKey, TrickleDown.TrickleDown);
         qBookBox = El("talkbook", c); qBookBox.style.display = DisplayStyle.None;
@@ -133,94 +135,188 @@ public partial class Game
         QFill();
         qField.schedule.Execute(() => { if (screen == "talk") qField.Focus(); }).ExecuteLater(60);
     }
+    string QPrompt() { var d = qCwd == "/home/you" ? "~" : qCwd.StartsWith("/home/you/") ? "~" + qCwd.Substring(9) : qCwd; return (qSu ? "root" : "you") + "@userland " + d + (qSu ? " #" : " $"); }
+
+    QRound QRoundNow(QSpot s) => QRounds[s.area][Mathf.Min(RoundOf(s.area), QRounds[s.area].Length - 1)];
+    // which Command Book entry a typed line uses (the nudge after a wrong answer)
+    static string QKeyOf(string line)
+    {
+        if (line.Contains("|")) return "|";
+        if (line.StartsWith("./")) return "./";
+        if (line.Contains("--help")) return "--help";
+        var l = line.StartsWith("sudo ") ? line.Substring(5) : line;
+        var k = QDoes.Keys.Where(x => x != "*" && (l == x || l.StartsWith(x + " ") || x == "echo >" && l.StartsWith("echo ") && l.Contains(">"))).OrderByDescending(x => x.Length).FirstOrDefault();
+        if (k == null && line.StartsWith("sudo")) return "sudo";
+        if (k == null && line.Contains("*")) return "*";
+        return k;
+    }
 
     void QFill()
     {
         var s = qNow; qBtns.Clear(); bool typing = true;
+        if (qPager != null) { QFillPager(); return; }
         if (s.kind == "shrine")
         {
-            qAsk.text = Content.Clean(s.learn) + "\nType it and press Enter:  " + s.practice;
+            qAsk.text = QClean(s.learn) + "\nType it and press Enter:  " + s.practice;
             if (qDone) { typing = false; Btn("Got it", QClose, "btn-primary", qBtns); }
         }
-        else if (s.kind == "gate" && SealsBroken < 3)
+        else if (s.kind == "gate" && SealsOf(s.area) < SealsN(s.area))
         {
-            typing = false;
-            var left = QSpots.Where(x => x.seal != null && !Flag("q:" + x.seal)).Select(x => "the " + x.name + " (" + x.where + ")");
-            qAsk.text = $"Three seals lock this gate. {SealsBroken} of 3 broken.\nStill to break: {string.Join(", ", left)}.";
+            typing = false; int n = SealsN(s.area);
+            var left = QSpots.Where(x => x.area == s.area && x.seal != null && !Flag("q:" + x.seal)).Select(x => "the " + x.name + " (" + x.where + ")");
+            qAsk.text = $"{(n == 3 ? "Three" : n == 4 ? "Four" : n.ToString())} seals lock this {s.name}. {SealsOf(s.area)} of {n} broken.\nStill to break: {string.Join(", ", left)}.";
             Btn("OK", QClose, "btn-primary", qBtns);
         }
-        else if (s.kind == "glitch")
+        else if (s.kind is "glitch" or "boss")
         {
-            if (qDone) { typing = false; Btn("Continue", () => { HideScreens(); screen = "play"; ShowAreaDone(); }, "btn-primary", qBtns); }
-            else { var r = GlitchRounds[GlitchRound]; qAsk.text = $"{r.ask}\nAnswer its three questions to break it. Hits: {GlitchRound} of 3."; }
+            if (qDone) { typing = false; var area = s.area; Btn("Continue", () => { qNow = null; HideScreens(); screen = "play"; ShowAreaDone(area); }, "btn-primary", qBtns); }
+            else { var r = QRoundNow(s); qAsk.text = $"{r.ask}\nAnswer its three questions to break it. Hits: {RoundOf(s.area)} of 3."; }
+        }
+        else if (s.kind == "qfile")
+        {
+            var dir = s.path.Substring(0, s.path.LastIndexOf('/'));
+            qAsk.text = $"This glowing stone is a file: {s.name}, in {dir}. Try any command from your Command Book on it.";
         }
         else
         {
             qAsk.text = s.ask;
             if (qDone) { typing = false; Btn("Continue", QClose, "btn-primary", qBtns); }
         }
-        var need = s.kind == "glitch" ? (qDone ? null : GlitchRounds[GlitchRound].cmd) : s.kind == "shrine" ? null : s.cmd;
-        if (typing && need != null && !Learned(need) && qWrong == 0) qNote.text = "You haven't learned a command for this yet. Glowing shrines teach commands: explore and come back.";
+        var need = s.kind is "glitch" or "boss" ? (qDone ? null : QKeyOf(QRoundNow(s).answer)) : s.kind is "shrine" or "qfile" ? null : s.cmd;
+        if (typing && need != null && !Learned(need) && qWrong == 0 && string.IsNullOrEmpty(qNote.text)) qNote.text = "You haven't learned a command for this yet. Glowing shrines teach commands: explore and come back.";
         if (typing) { Btn("Command Book", QToggleBook, null, qBtns); Btn("Leave (Esc)", QClose, null, qBtns); }
         qField.parent.style.display = typing ? DisplayStyle.Flex : DisplayStyle.None;
+        qPs.text = QPrompt();
         if (!typing) FocusFirst();
         qTitle = s.name; qAskText = qAsk.text; qNoteText = qNote.text; qOutText = qOut.text;
     }
 
     void QKey(KeyDownEvent e)
     {
+        if (qPager != null) { QPagerKey(e); return; }
         if (e.character == '\n' || e.character == '\r') { e.StopImmediatePropagation(); return; }
         if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) { var v = qField.value; qField.SetValueWithoutNotify(""); QSubmit(v); e.StopImmediatePropagation(); return; }
         if (e.keyCode == KeyCode.Escape) { e.StopImmediatePropagation(); QClose(); return; }
-        if (e.keyCode == KeyCode.Tab) { qField.SetValueWithoutNotify(Complete(qField.value)); qField.schedule.Execute(() => { qField.Focus(); qField.SelectRange(qField.value.Length, qField.value.Length); }); e.StopImmediatePropagation(); return; }
+        if (e.keyCode == KeyCode.Tab) { qField.SetValueWithoutNotify(QComplete(qField.value)); qField.schedule.Execute(() => { qField.Focus(); qField.SelectRange(qField.value.Length, qField.value.Length); }); e.StopImmediatePropagation(); return; }
         if (e.keyCode == KeyCode.UpArrow && history.Count > 0) { qField.SetValueWithoutNotify(history[history.Count - 1]); e.StopImmediatePropagation(); }
         idleT = 0;
     }
 
+    // Tab completes the last word: a command name first, then names in the folder
+    string QComplete(string v)
+    {
+        QEnsureShell();
+        int k = v.LastIndexOf(' '); var head = k < 0 ? "" : v.Substring(0, k + 1); var word = v.Substring(k + 1);
+        List<string> list;
+        if (k < 0) list = QBins.Concat(new[] { "cd", "clear", "help", "pwd" }).Distinct().Where(b => b.StartsWith(word)).ToList();
+        else
+        {
+            int j = word.LastIndexOf('/'); var dirRaw = j < 0 ? "." : (j == 0 ? "/" : word.Substring(0, j)); var pre = j < 0 ? "" : word.Substring(0, j + 1); var part = word.Substring(j + 1);
+            var dir = QGet(dirRaw); if (dir == null || !dir.dir) return v;
+            list = dir.kids.Values.Where(n => n.name.StartsWith(part) && (!n.name.StartsWith(".") || part.StartsWith("."))).Select(n => pre + n.name + (n.dir ? "/" : "")).ToList();
+        }
+        if (list.Count == 0) return v;
+        if (list.Count == 1) return head + list[0] + (list[0].EndsWith("/") ? "" : " ");
+        var common = list[0]; foreach (var c in list) { int i = 0; while (i < common.Length && i < c.Length && common[i] == c[i]) i++; common = common.Substring(0, i); }
+        return head + common;
+    }
+
+    static string QClean(string s) => System.Text.RegularExpressions.Regex.Replace(s ?? "", @"\s*\[[BFP]\d+(, ?[BFP]\d+)*\]", "");
+
     public void QSubmit(string raw)
     {
-        var s = qNow; if (s == null || qDone || screen != "talk") return;
+        var s = qNow; if (s == null || qDone || screen != "talk" || qPager != null) return;
         var line = Norm(raw); if (line == "") return;
-        int e0 = errs; qCap = new List<string>(); PwdBefore = Pwd;
-        RunCommand(raw, false);
-        var outLines = qCap.Where(l => !l.StartsWith("$ ")).ToList(); qCap = null;
-        qOut.text = "$ " + raw.Trim() + (outLines.Count > 0 ? "\n" + string.Join("\n", outLines.TakeLast(6)) : "");
+        history.Remove(line); history.Add(line); histPos = history.Count;
+        synth.Play("blip");
+        QRun(line); qOutNow = new List<string>(qLines);
+        qOut.text = qClear ? "" : "$ " + line + (qLines.Count > 0 ? "\n" + string.Join("\n", qLines.TakeLast(10)) : "");
+        qNote.text = "";
+        if (s.kind == "qfile") { SaveGame(); if (qPagerLines != null) QStartPager(null); else QFill(); RefreshThings(); return; }
         var word = line.Split(' ')[0];
         bool right;
-        if (s.kind == "shrine") right = line == s.practice;
-        else if (s.kind == "glitch") right = line == GlitchRounds[GlitchRound].cmd;
+        if (s.kind == "shrine") right = line == Norm(s.practice);
+        else if (s.kind is "glitch" or "boss") right = QRoundNow(s).ok(line);
         else right = s.ok(line);
         if (!right)
         {
             qWrong++; synth.Play("error");
-            var need = s.kind == "glitch" ? GlitchRounds[GlitchRound].need : s.need;
+            var need = s.kind is "glitch" or "boss" ? QRoundNow(s).need : s.need;
+            var key = QKeyOf(line);
             string note = s.kind == "shrine" ? "Type exactly: " + s.practice
-                : errs > e0 && outLines.Any(l => l.Contains("command not found")) ? $"Linux doesn't know \"{word}\". Check the spelling. {need}"
-                : QDoes.TryGetValue(word, out var d) ? $"{word} {d}. {need}" : need;
+                : qLines.Any(l => l.Contains("command not found")) ? $"Linux doesn't know \"{word}\". Check the spelling. {need}"
+                : key != null && QDoes.TryGetValue(key, out var d) ? $"{key} {d}. {need}"
+                : qFail && qLines.Count > 0 ? $"Linux said: {qLines.Last()} {need}" : need;
             if (s.kind == "glitch") note = "The Glitch cackles. " + note;
+            else if (s.kind == "boss") note = Up1(s.name) + " laughs. " + note;
             if (qWrong >= 2 && s.kind != "shrine") note += " Stuck? Open your Command Book.";
-            qNote.text = note; QFill(); qNote.text = note; qNoteText = note; return;
+            SaveGame(); RefreshThings();
+            if (qPagerLines != null) { QStartPager(() => QShowNote(note)); return; }
+            QShowNote(note); return;
         }
-        // right
-        if (QCommands.Contains(word) && !Learned(word)) SetFlag("q:learn:" + word); // knew it already: counts as learned
+        if (qPagerLines != null) { QStartPager(() => QWin(s)); return; }
+        QWin(s);
+    }
+    void QShowNote(string note) { qNote.text = note; QFill(); qNote.text = note; qNoteText = note; }
+
+    void QWin(QSpot s)
+    {
+        if (s.cmd != null && s.kind != "shrine" && !Learned(s.cmd)) SetFlag("q:learn:" + s.cmd); // knew it already: counts as learned
         synth.Play("ok");
-        if (s.kind == "shrine") { SetFlag("q:learn:" + s.cmd); qDone = true; qNote.text = Content.Clean(s.see) + "\nLearned! " + s.cmd + " is in your Command Book (B)."; Toast("New command: " + s.cmd); }
-        else if (s.kind == "glitch")
+        string note;
+        if (s.kind == "shrine") { SetFlag("q:learn:" + s.cmd); qDone = true; note = QClean(s.see) + "\nLearned! " + s.cmd + " is in your Command Book (B)."; Toast("New command: " + s.cmd); }
+        else if (s.kind is "glitch" or "boss")
         {
-            int r = GlitchRound + 1; SetValue("q:boss-round", r.ToString()); Burst(TileCenter(s.at), Hex("#ff3df2"), 14);
-            if (r >= GlitchRounds.Length) { SetFlag("q:boss"); qDone = true; qNote.text = "The Glitch shatters into a thousand pixels. Area 1 is clear!"; synth.Play("door"); RefreshThings(); }
-            else qNote.text = $"Hit! The Glitch flickers. ({r} of 3)";
+            int n = s.area, r = RoundOf(n) + 1; SetValue(RoundFlag(n), r.ToString()); Burst(TileCenter(s.at), Hex(QAreaOf(n).color), 14);
+            var who = s.kind == "glitch" ? "The Glitch" : Up1(s.name);
+            if (r >= QRounds[n].Length) { SetFlag(BossFlag(n)); qDone = true; note = n == 1 ? "The Glitch shatters into a thousand pixels. Area 1 is clear!" : $"{who} breaks apart. Area {n} is clear!"; synth.Play("door"); }
+            else note = $"Hit! {who} flickers. ({r} of 3)";
         }
         else if (s.kind == "gate")
         {
-            SetFlag("q:gate"); qDone = true; qNote.text = s.see; Redraw(); synth.Play("door");
+            SetFlag(GateFlag(s.area)); if (s.area == 7) SetFlag("bridge"); qDone = true; note = s.see; Redraw(); synth.Play("door"); if (s.travel != null && Arrivals.ContainsKey(s.travel)) Travel(s.travel);
         }
         else
         {
-            SetFlag("q:" + s.seal); qDone = true; qNote.text = s.see + $"  ({SealsBroken} of 3 seals)"; Burst(TileCenter(s.at), Hex("#5dff9e"), 18); RefreshThings();
-            if (SealsBroken == 3) Toast("All three seals are broken. The garden gate is waiting!");
+            SetFlag("q:" + s.seal); qDone = true; int n = SealsN(s.area);
+            note = s.see + $"  ({SealsOf(s.area)} of {n} seals)"; Burst(TileCenter(s.at), Hex("#5dff9e"), 18);
+            if (SealsOf(s.area) == n) Toast(s.area == 1 ? "All three seals are broken. The garden gate is waiting!" : $"Every seal is broken. The {QAreaOf(s.area).gateName} is waiting!");
         }
-        SaveGame(); var keep = qNote.text; QFill(); qNote.text = keep; qNoteText = keep;
+        RefreshThings(); SaveGame(); QShowNote(note);
+    }
+
+    // ---------- less, man and top, inside the box ----------
+    void QStartPager(Action then) { qPager = qPagerLines; qPagerName = qPagerTitle; qPagerTop = 0; qPagerThen = then; QFill(); }
+    void QFillPager()
+    {
+        int end = Mathf.Min(qPager.Count, qPagerTop + QPage); bool atEnd = end >= qPager.Count;
+        qOut.text = string.Join("\n", qPager.Skip(qPagerTop).Take(QPage));
+        qAsk.text = qPagerName + (qPager.Count > QPage ? $"  ·  lines {qPagerTop + 1}–{end} of {qPager.Count}" : "") + (atEnd ? "  (END)" : "");
+        qNote.text = "Space: next page  ·  b: back  ·  q: quit";
+        Btn("Next page (Space)", () => QPagerMove(QPage), atEnd ? null : "btn-primary", qBtns);
+        Btn("Back (b)", () => QPagerMove(-QPage), null, qBtns);
+        Btn("Quit (q)", QPagerQuit, atEnd ? "btn-primary" : null, qBtns);
+        qField.parent.style.display = DisplayStyle.Flex; qField.SetValueWithoutNotify("");
+        qTitle = qNow.name; qAskText = qAsk.text; qNoteText = qNote.text; qOutText = qOut.text;
+        qField.schedule.Execute(() => { if (screen == "talk") qField.Focus(); }).ExecuteLater(20);
+    }
+    void QPagerMove(int d) { if (qPager == null) return; qPagerTop = Mathf.Clamp(qPagerTop + d, 0, Mathf.Max(0, qPager.Count - QPage)); qBtns.Clear(); QFillPager(); }
+    void QPagerKey(KeyDownEvent e)
+    {
+        e.StopImmediatePropagation(); qField.SetValueWithoutNotify("");
+        var ch = char.ToLowerInvariant(e.character);
+        if (ch == 'q' || e.keyCode == KeyCode.Q || e.keyCode == KeyCode.Escape) { QPagerQuit(); return; }
+        if (ch == ' ' || e.keyCode == KeyCode.Space || e.keyCode == KeyCode.PageDown || ch == 'f') { QPagerMove(QPage); return; }
+        if (ch == 'b' || e.keyCode == KeyCode.B || e.keyCode == KeyCode.PageUp) { QPagerMove(-QPage); return; }
+        if (e.keyCode == KeyCode.DownArrow || ch == 'j' || e.keyCode == KeyCode.Return) { QPagerMove(1); return; }
+        if (e.keyCode == KeyCode.UpArrow || ch == 'k') { QPagerMove(-1); return; }
+    }
+    public void QPagerQuit()
+    {
+        if (qPager == null) return;
+        qPager = null; qOut.text = "$ " + (history.Count > 0 ? history[history.Count - 1] : ""); qNote.text = "";
+        var then = qPagerThen; qPagerThen = null;
+        if (then != null) then(); else QFill();
     }
 
     void QToggleBook()
@@ -231,64 +327,113 @@ public partial class Game
     }
     void QBookInto(VisualElement c, bool small)
     {
-        var got = QCommands.Where(Learned).ToList();
-        if (got.Count == 0) { Lbl("Empty so far. Glowing shrines teach commands.", "p", c); return; }
-        foreach (var cmd in got) { var s = QSpots.First(x => x.kind == "shrine" && x.cmd == cmd); Lbl(cmd + "  ·  " + QDoes[cmd], small ? "p mono" : "h3", c); if (!small) Lbl(Content.Clean(s.learn), "p", c); }
-        if (got.Count < QCommands.Length) Lbl($"{QCommands.Length - got.Count} more to find at shrines.", "p small", c);
+        if (!QAreas.SelectMany(a => a.keys).Any(Learned)) { Lbl("Empty so far. Glowing shrines teach commands.", "p", c); return; }
+        int cur = CurArea;
+        foreach (var a in QAreas)
+        {
+            var mine = a.keys.Where(Learned).ToList(); if (mine.Count == 0) continue;
+            if (small && a.n != cur) { Lbl($"Area {a.n}: " + string.Join(", ", mine), "p small", c); continue; }
+            if (!small) Lbl($"Area {a.n} · {a.title}", "h3", c);
+            foreach (var key in mine)
+            {
+                Lbl(key + "  ·  " + QDoes[key], "p mono", c);
+                var sh = QSpots.FirstOrDefault(x => x.kind == "shrine" && x.cmd == key);
+                if (!small && sh != null) Lbl(QClean(sh.learn), "p small", c);
+            }
+        }
+        var ca = QAreaOf(cur); int left = ca.keys.Count(k => !Learned(k));
+        if (left > 0 && !AllDone) Lbl($"{left} more to find at shrines in area {cur}.", "p small", c);
     }
-    void QClose() { if (screen != "talk") return; qNow = null; HideScreens(); screen = "play"; promptCloseFrame = Time.frameCount; RefreshHud(); }
+    void QClose()
+    {
+        if (screen != "talk") return;
+        qNow = null; qPager = null; qPagerThen = null; HideScreens(); screen = "play"; promptCloseFrame = Time.frameCount;
+        var go = qTravelOnClose; qTravelOnClose = null; if (go != null && Arrivals.ContainsKey(go)) Travel(go);
+        RefreshHud();
+    }
 
     public void ShowQBook()
     {
         var c = Card("book"); Lbl("Command Book", "h2", c);
+        var cur = QAreaOf(CurArea);
+        if (!AllDone && cur.start != null && Unlocked(cur.n) && Pwd != cur.start && Arrivals.ContainsKey(cur.start))
+            Btn($"Go to area {cur.n}: {cur.start}", () => QGoToArea(cur.n), "btn-primary", El("btns", c));
         Lbl("Commands you've learned at shrines. Things in your way never show the command: remember it, or look it up here.", "p small", c);
         QBookInto(c, false);
         Btn("Back", Back, "btn-primary", El("btns", c)); FocusFirst();
     }
+    void QGoToArea(int n)
+    {
+        var a = QAreaOf(n); HideScreens(); screen = "play";
+        if (a.start != null && Arrivals.ContainsKey(a.start) && Pwd != a.start) Travel(a.start);
+        RefreshThings(); RefreshHud(); QIntro(n);
+    }
+    void QIntro(int n)
+    {
+        var a = QAreaOf(n); if (a.intro == null || Flag("q:intro:" + n)) return;
+        SetFlag("q:intro:" + n); SaveGame(); DialogLines($"Area {n}: {a.title}", a.intro, () => { });
+    }
 
-    // ---------- the objective, hints, the end of the area ----------
+    // ---------- the objective, hints, the end of an area ----------
     string QObjective()
     {
-        if (GlitchBeaten) return "AREA 1 CLEAR · More areas are coming";
-        if (GateOpenQ) return "AREA 1 · Beat the Glitch in the garden";
-        return $"AREA 1 · Break the 3 seals on the garden gate · seals {SealsBroken}/3 · commands {LearnedCount}/4";
+        if (AllDone) return "USERLAND CLEAR · The vault is open: this machine is yours";
+        int n = CurArea; var a = QAreaOf(n);
+        if (Flag(BossFlag(n))) return $"AREA {n} CLEAR";
+        if (Flag(GateFlag(n))) return n == 1 ? "AREA 1 · Beat the Glitch in the garden" : $"AREA {n} · Beat {a.bossName}, {QBossOf(n).where}";
+        if (SealsOf(n) == SealsN(n)) return $"AREA {n} · Open the {a.gateName}, {QGateOf(n).where} · commands {LearnedOf(n)}/{a.keys.Length}";
+        return $"AREA {n} · {a.goal} · seals {SealsOf(n)}/{SealsN(n)} · commands {LearnedOf(n)}/{a.keys.Length}";
     }
     (string q, string nudge, string answer) QHint()
     {
+        int area = CurArea; var a = QAreaOf(area);
+        if (AllDone) return ("Userland is clear.", "Walk anywhere: every area stays open.", "Nothing left to do. The machine is yours.");
+        if (a.start != null && Pwd != a.start && !QSpots.Any(x => x.area == area && x.map == mapName))
+            return ($"Area {area} is in {a.start}.", "Open your Command Book (B) and choose Go.", $"In the Command Book: Go to area {area}.");
         QSpot Next()
         {
-            if (!GateOpenQ)
-            {
-                foreach (var s in QSpots.Where(x => x.seal != null && !Flag("q:" + x.seal))) { if (Learned(s.cmd)) return s; }
-                var sh = QSpots.FirstOrDefault(x => x.kind == "shrine" && !Learned(x.cmd)); if (sh != null) return sh;
-                var o = QSpots.FirstOrDefault(x => x.seal != null && !Flag("q:" + x.seal)); if (o != null) return o;
-                return QSpots.First(x => x.kind == "gate");
-            }
-            return GlitchBeaten ? null : QSpots.First(x => x.kind == "glitch");
+            if (Flag(BossFlag(area))) return null;
+            if (Flag(GateFlag(area))) return QBossOf(area);
+            var obs = QSpots.Where(x => x.area == area && x.seal != null && !Flag("q:" + x.seal)).ToList();
+            foreach (var s in obs) if (Learned(s.cmd)) return s;
+            var sh = QSpots.FirstOrDefault(x => x.area == area && x.kind == "shrine" && !Learned(x.cmd)); if (sh != null) return sh;
+            return obs.Count > 0 ? obs[0] : QGateOf(area);
         }
-        var n = Next();
-        if (n == null) return ("Area 1 is clear.", "Walk around: area 2 is coming.", "Nothing left to do here.");
-        if (n.kind == "shrine") return ($"There's a glowing shrine {n.where}.", "Walk into it: it teaches a command.", $"The {n.name} teaches {n.cmd}.");
-        var ask = n.kind == "glitch" ? "The Glitch asks three questions you know the answers to." : n.need;
-        return ($"The {n.name} is {n.where}.", ask, "Answer with " + (n.kind == "glitch" ? "whoami, pwd and ls" : n.kind == "gate" ? "cd garden" : n.cmd) + ".");
+        var nx = Next();
+        if (nx == null) return ($"Area {area} is clear.", "The area card has the way on.", "Open the Command Book (B) and choose Go.");
+        if (nx.kind == "shrine") return ($"There's a glowing shrine {nx.where}.", "Walk into it: it teaches a command.", $"The {nx.name} teaches {nx.cmd}.");
+        bool boss = nx.kind is "glitch" or "boss";
+        var ask = boss ? $"{Up1(nx.name)} asks three questions you know the answers to." : nx.need;
+        var ans = boss ? (area == 1 ? "whoami, pwd and ls" : string.Join(", then ", QRounds[area].Select(r => r.answer))) : nx.answer ?? nx.cmd;
+        return ($"The {nx.name} is {nx.where}.", ask, "Answer with " + ans + ".");
     }
 
-    void ShowAreaDone()
+    void ShowAreaDone() { int k = 0; for (int i = 10; i >= 1; i--) if (Flag(BossFlag(i))) { k = i; break; } ShowAreaDone(k > 0 ? k : CurArea); }
+    void ShowAreaDone(int n)
     {
-        SetFlag("area-done:1");
-        if (booth) { BoothFinish(); return; }
+        SetFlag(DoneFlag(n)); SaveGame(); RefreshThings(); Redraw();
+        if (booth && n == 1) { BoothFinish(); return; }
+        var a = QAreaOf(n);
         var c = Card("done");
-        Lbl("Area 1 clear: home", "h2", c);
-        Lbl("You broke the three seals, opened the garden gate and beat the Glitch. The owner's vault is still ahead.", "p learn", c);
+        Lbl(n == 10 ? "Userland clear!" : $"Area {n} clear: {a.title.ToLowerInvariant()}", "h2", c);
+        Lbl(n == 1 ? "You broke the three seals, opened the garden gate and beat the Glitch. The owner's vault is still ahead."
+            : n == 10 ? "The daemon is quiet and vault.service starts at every boot. The vault opens. Inside is the owner's last file: \"If you're reading this, you can run this machine now. It's yours. Read the manuals, check the logs, and don't panic.\""
+            : $"You broke the seals, opened the {a.gateName} and beat {a.bossName}.", "p learn", c);
         Lbl("You can now…", "h3", c);
-        foreach (var x in new[] { "find out who you are: whoami", "find out which folder you're in: pwd", "list a folder: ls", "move into a folder: cd FOLDER, and go home: cd" }) Lbl("• " + x, "p", c);
-        var check = Content.Checks["lv-pwd-what"];
-        if (!Flag("asked:" + check.id)) { checkMissKey = null; ShowCheck(check, "One question", c); }
+        foreach (var x in a.canNow) Lbl("• " + x, "p", c);
+        var check = a.check;
+        if (check != null && !Flag("asked:" + check.id)) { checkMissKey = null; ShowCheck(check, "One question", c); }
         Lbl("The real commands", "h3", c);
-        foreach (var (t, url) in new[] { ("whoami prints your user name.", "https://man7.org/linux/man-pages/man1/whoami.1.html"), ("pwd prints the folder you're in.", "https://man7.org/linux/man-pages/man1/pwd.1.html"), ("ls lists a folder.", "https://man7.org/linux/man-pages/man1/ls.1.html"), ("cd changes folder; cd alone goes home.", "https://man7.org/linux/man-pages/man1/bash.1.html") })
-            Lbl("• " + t + "  " + url, "p small", c);
-        Lbl("Next: area 2 (reading files, hidden folders and the owner's vault) is being built.", "p", c);
-        Btn("Keep exploring", () => { HideScreens(); screen = "play"; RefreshHud(); }, "btn-primary", El("btns", c)); FocusFirst();
+        foreach (var (t, url) in a.facts) Lbl("• " + t + "  " + url, "p small", c);
+        var btns = El("btns", c);
+        if (n < 10)
+        {
+            Lbl($"Next: area {n + 1}, {a.next}.", "p", c);
+            Btn($"On to area {n + 1}", () => QGoToArea(n + 1), "btn-primary", btns);
+            Btn("Keep exploring", () => { HideScreens(); screen = "play"; RefreshHud(); }, null, btns);
+        }
+        else Btn("Keep exploring", () => { HideScreens(); screen = "play"; RefreshHud(); }, "btn-primary", btns);
+        FocusFirst();
     }
 
     void QWelcome()
@@ -296,29 +441,30 @@ public partial class Game
         DialogLines("Welcome to Userland", new[]
         {
             "The owner of this computer has vanished and locked their last file in a vault. Your mission: get into the vault. On the way you'll learn Linux from the very first command; no experience needed.",
-            "Walk anywhere with the arrow keys or WASD (or click a spot). The world is the computer: every place is a folder.",
+            "Walk anywhere with the arrow keys or WASD (or click a spot). The world is the computer: every place is a folder. Ten areas lie between you and the vault.",
             "Glowing shrines teach commands. Walk into one, type the command once, and it goes into your Command Book (B).",
             "Things in your way ask questions, not commands: a lost ghost asks where you are. Walk into it, type the command that answers, press Enter. Area 1: break the three seals on the garden gate.",
         }, () => { });
     }
 
     // the objective line and the animated quest things
-    Label qHud;
+    Label qHud; VisualElement hudLeftCol;
     void QTick()
     {
         if (coachBox != null) coachBox.style.display = DisplayStyle.None;
-        if (qHud == null) { qHud = Lbl("", "qhud", hudLayer); qHud.pickingMode = PickingMode.Ignore; }
+        if (qHud == null) { qHud = Lbl("", "qhud", hudLeftCol ?? hudLayer); qHud.pickingMode = PickingMode.Ignore; }
         bool inPlay = screen is "play" or "dialog" or "ring";
         qHud.style.display = inPlay ? DisplayStyle.Flex : DisplayStyle.None; qHud.text = QObjective();
-        float hw = hudLayer.resolvedStyle.width; if (hw > 0) qHud.style.maxWidth = Mathf.Min(560f, hw - 24f); // wraps on a phone instead of running off the edge
+        float hw = hudLayer.resolvedStyle.width; if (hw > 0) qHud.style.maxWidth = Mathf.Min(560f, hw - 170f); // wraps on a phone instead of running into the buttons
         float t = Time.time;
         foreach (var th in things)
         {
             if (th.hidden || !th.vis || !QKinds.Contains(th.kind) || Motion <= 0) continue;
             var spin = th.vis.Find("spin");
-            if (th.kind == "shrine" && spin) spin.localRotation = Quaternion.Euler(0, t * 70f, 0);
-            if (th.kind == "ghost") th.vis.localPosition = new Vector3(0, .12f + Mathf.Sin(t * 2.2f) * .1f, 0);
-            if (th.kind == "glitch") th.vis.localPosition = new Vector3(Mathf.Sin(t * 37f) * .03f, 0, Mathf.Cos(t * 29f) * .03f);
+            if ((th.kind == "shrine" || th.kind == "qfile") && spin) spin.localRotation = Quaternion.Euler(0, t * 70f, 0);
+            if (th.kind == "ghost" || th.kind == "bird") th.vis.localPosition = new Vector3(0, .12f + Mathf.Sin(t * 2.2f + th.t.x) * .1f, 0);
+            if (th.kind == "glitch" || th.kind == "boss") th.vis.localPosition = new Vector3(Mathf.Sin(t * 37f) * .03f, 0, Mathf.Cos(t * 29f) * .03f);
+            if (th.kind == "imp" || th.kind == "frog") th.vis.localPosition = new Vector3(0, Mathf.Abs(Mathf.Sin(t * 3f + th.t.y)) * .12f, 0);
         }
     }
 
@@ -327,11 +473,12 @@ public partial class Game
     {
         if (!QKinds.Contains(t.kind)) return false;
         var P = Art.P; var gold = Hex(IsLight ? "#e0a800" : "#ffd34d"); var cyan = Hex(IsLight ? "#139c88" : "#2ee6c8");
+        var sp0 = QSpotOf(t); var ac = Hex(sp0 != null ? QAreaOf(sp0.area).color : "#ff3df2");
         switch (t.kind)
         {
             case "shrine":
                 {
-                    bool got = Learned(QSpotOf(t)?.cmd ?? "");
+                    bool got = Learned(sp0?.cmd ?? "");
                     Part(v, Cyl, new(0, .12f, 0), new(.8f, .12f, .8f), L(C(P.stoneDark), .25f));
                     Part(v, Cube, new(0, .5f, 0), new(.34f, .75f, .34f), L(C(P.stone), .25f));
                     var sp = Spin(v, 1.2f);
@@ -356,16 +503,56 @@ public partial class Game
                 Part(v, Cube, new(0, .32f, 0), new(.66f, .1f, .66f), L(C(P.woodDark)));
                 Part(v, Cube, new(0, .4f, -.33f), new(.22f, .22f, .02f), Gl(Hex("#ff5a5a"), 2.8f), new(0, 0, 45), false);
                 break;
-            case "gate":
-                Part(v, Cube, new(0, 1.7f, -.2f), new(.5f, .5f, .04f), Gl(SealsBroken < 3 ? Hex("#ff5a5a") : Hex("#5dff9e"), 3f), new(0, 0, 45), false);
+            case "imp":
+                Part(v, Ball, new(0, .4f, 0), new(.5f, .46f, .5f), L(Color.Lerp(ac, Hex("#3a2a2a"), .35f), .4f));
+                Part(v, Ball, new(-.12f, .5f, -.22f), Vector3.one * .08f, Gl(Color.white, 2f), default, false);
+                Part(v, Ball, new(.12f, .5f, -.22f), Vector3.one * .08f, Gl(Color.white, 2f), default, false);
+                Part(v, Cube, new(-.16f, .68f, 0), new(.06f, .18f, .06f), L(Hex("#2a1a1a")), new(0, 0, 20));
+                Part(v, Cube, new(.16f, .68f, 0), new(.06f, .18f, .06f), L(Hex("#2a1a1a")), new(0, 0, -20));
                 break;
-            case "glitch":
+            case "golem":
+                Part(v, Cube, new(0, .3f, 0), new(.6f, .5f, .5f), L(C(P.stone), .3f));
+                Part(v, Cube, new(0, .78f, 0), new(.48f, .42f, .42f), L(C(P.stoneDark), .3f));
+                Part(v, Cube, new(0, .82f, -.22f), new(.3f, .06f, .02f), Gl(ac, 2.6f), default, false);
+                break;
+            case "bird":
+                Part(v, Cube, new(0, .7f, 0), new(.16f, .12f, .4f), L(Hex("#f2efe6"), .2f));
+                Part(v, Cube, new(-.22f, .74f, 0), new(.34f, .02f, .24f), L(Hex("#f2efe6"), .2f), new(0, 0, 18));
+                Part(v, Cube, new(.22f, .74f, 0), new(.34f, .02f, .24f), L(Hex("#f2efe6"), .2f), new(0, 0, -18));
+                Part(v, Cube, new(0, .72f, -.24f), new(.06f, .06f, .1f), Gl(gold, 2f), default, false);
+                break;
+            case "sage":
+                Part(v, Cyl, new(0, .45f, 0), new(.4f, .45f, .4f), L(Color.Lerp(ac, Hex("#2a2a4a"), .5f), .4f));
+                Part(v, Ball, new(0, 1.0f, 0), Vector3.one * .3f, L(Hex("#e8d2b0"), .4f));
+                Part(v, Cyl, new(0, 1.3f, 0), new(.32f, .2f, .32f), L(Color.Lerp(ac, Hex("#1a1a2a"), .6f), .4f));
+                Part(v, Cube, new(.3f, .7f, -.1f), new(.22f, .28f, .06f), Gl(ac, 1.8f), default, false);
+                break;
+            case "frog":
+                Part(v, Ball, new(0, .26f, 0), new(.6f, .38f, .52f), L(Hex("#3fae5a"), .4f));
+                Part(v, Ball, new(-.14f, .46f, -.16f), Vector3.one * .14f, Gl(Color.white, 1.6f), default, false);
+                Part(v, Ball, new(.14f, .46f, -.16f), Vector3.one * .14f, Gl(Color.white, 1.6f), default, false);
+                break;
+            case "qfile":
                 {
-                    var mag = Hex("#ff3df2");
-                    for (int k = 0; k < 7; k++)
+                    Part(v, Cube, new(0, .22f, 0), new(.5f, .44f, .14f), L(C(P.stone), .3f));
+                    var sp = Spin(v, .62f);
+                    Part(sp, Cube, Vector3.zero, Vector3.one * .12f, Gl(cyan, 2.2f), new(45, 0, 45), false);
+                    break;
+                }
+            case "gate":
+                {
+                    bool open = sp0 != null && SealsOf(sp0.area) >= SealsN(sp0.area);
+                    Part(v, Cube, new(0, 1.7f, -.2f), new(.5f, .5f, .04f), Gl(open ? Hex("#5dff9e") : Hex("#ff5a5a"), 3f), new(0, 0, 45), false);
+                    break;
+                }
+            case "glitch":
+            case "boss":
+                {
+                    var mag = t.kind == "glitch" ? Hex("#ff3df2") : ac; int parts = t.kind == "glitch" ? 7 : 9; float r = t.kind == "glitch" ? .35f : .42f;
+                    for (int k = 0; k < parts; k++)
                     {
-                        float a = k * 0.9f; var p = new Vector3(Mathf.Cos(a) * .35f, .5f + (k % 3) * .35f, Mathf.Sin(a) * .35f);
-                        Part(v, Cube, p, Vector3.one * (.32f + (k % 2) * .14f), k % 2 == 0 ? Gl(mag, 2.6f) : L(Hex("#2a1640"), .5f), new(k * 23, k * 41, k * 13));
+                        float a = k * 0.9f; var p = new Vector3(Mathf.Cos(a) * r, .5f + (k % 3) * r, Mathf.Sin(a) * r);
+                        Part(v, Cube, p, Vector3.one * (.32f + (k % 2) * .14f), k % 2 == 0 ? Gl(mag, 2.6f) : L(Color.Lerp(mag, Hex("#120a1e"), .8f), .5f), new(k * 23, k * 41, k * 13));
                     }
                     Part(v, Cube, new(0, 1.0f, -.3f), new(.5f, .08f, .02f), Gl(Color.white, 3f), default, false);
                     break;

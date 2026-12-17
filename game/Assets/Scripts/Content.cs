@@ -46,6 +46,9 @@ public static class Content
         new Zone { map = "bazaar", path = "/usr/bin", title = "The market street", x0 = 0, y0 = 26, x1 = 29, y1 = 38 },
         new Zone { map = "bazaar", path = "/usr/share", title = "The east bank", x0 = 30, y0 = 16, x1 = 43, y1 = 48 },
         new Zone { map = "bazaar", path = "/usr/lib64", title = "The lair of orphaned libraries", x0 = 0, y0 = 0, x1 = 43, y1 = 15 },
+        new Zone { map = "library", path = "/usr/share/man", title = "The library of manuals", x0 = 0, y0 = 0, x1 = 29, y1 = 25 },
+        new Zone { map = "workshop", path = "/tmp", title = "The workshop", x0 = 0, y0 = 0, x1 = 33, y1 = 27 },
+        new Zone { map = "proc", path = "/proc", title = "The hall of processes", x0 = 0, y0 = 0, x1 = 29, y1 = 25 },
     };
 
     // Files: what `cat NAME` prints near the object. Key = map:marker-or-name.
@@ -208,8 +211,8 @@ public static class Content
     public static string[] LearnTitle => Game.Beginner ? LearnB : Game.InsideLinux ? LearnA1 : LearnOld;
     static readonly string[] LearnB =
     {
-        "You'll learn Linux from the very first command: who and where you are, how to look around, and how to read files.",
-        "Three levels so far, for people who have never used a terminal.",
+        "You'll learn Linux from the very first command: who and where you are, files and folders, permissions, software, processes and services.",
+        "Ten areas, for people who have never used a terminal.",
     };
     static readonly string[] LearnA1 =
     {
@@ -379,5 +382,5 @@ public static class Content
     public const string NextGame = "Next in the arcade: Command Quest, everyday Linux commands with the right flags in a real terminal.";
     public const string DocsUrl = "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/administer-managing_system_services_with_systemctl";
 
-    public static string Clean(string s) => System.Text.RegularExpressions.Regex.Replace(s, @"\s*\[[FP]\d+(, [FP]\d+)*\]", "");
+    public static string Clean(string s) => System.Text.RegularExpressions.Regex.Replace(s, @"\s*\[[BFP]\d+(, ?[BFP]\d+)*\]", "");
 }

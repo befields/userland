@@ -65,7 +65,7 @@ Button:active { background-color: var(--accent); color: var(--bg); }
 .topbar { position: absolute; left: 0; right: 0; top: 0; flex-direction: row; align-items: flex-start; justify-content: space-between; padding: 8px 10px; }
 .chips { flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 1; }
 .chip { background-color: var(--panel); border-radius: 10px; border-width: 1px; border-color: var(--line); padding: 6px 10px; margin: 0 6px 6px 0; flex-direction: row; align-items: center; min-height: 36px; }
-.chip Label { font-size: 15px; }
+.chip Label { font-size: 15px; white-space: nowrap; }
 .pip { width: 14px; height: 18px; margin-right: 3px; border-radius: 3px; background-color: var(--ok); }
 .pip.empty { background-color: rgba(127, 140, 160, 0.35); }
 .topbtns { flex-direction: row; flex-shrink: 0; }
@@ -200,7 +200,7 @@ Button:active { background-color: var(--accent); color: var(--bg); }
 .bad { color: var(--bad); }
 
 /* ---------- the command builder and what E would use ---------- */
-.wlabel.use { color: var(--ink); background-color: var(--accent); border-radius: 6px; -unity-font-style: bold; }
+.wlabel.use { color: var(--bg); background-color: var(--accent); border-radius: 6px; -unity-font-style: bold; }
 .light .wlabel.use { color: rgb(255, 255, 255); }
 .ringline { font-size: 18px; color: var(--accent); background-color: rgba(0, 0, 0, 0.22); border-radius: 8px; padding: 6px 10px; margin: 4px 0 6px 0; white-space: normal; }
 .light .ringline { background-color: rgba(0, 0, 0, 0.06); }
@@ -259,10 +259,10 @@ Button.lock:hover, Button.lock:focus { background-color: rgba(80, 200, 230, 0.45
 .coachobj { font-size: 15px; color: var(--ink); -unity-font-style: bold; background-color: rgba(255, 210, 90, 0.16); border-radius: 6px; padding: 3px 8px; margin: 0 0 4px 0; white-space: normal; }
 
 /* ---------- area 1 quest: the objective line and the pop-up terminal ---------- */
-.qhud { position: absolute; left: 12px; top: 58px; max-width: 560px; font-size: 16px; -unity-font-style: bold; color: var(--ink); background-color: rgba(255, 210, 90, 0.22); border-radius: 8px; padding: 6px 12px; white-space: normal; }
+.qhud { max-width: 560px; font-size: 16px; -unity-font-style: bold; color: var(--ink); background-color: var(--panel-solid); border-radius: 8px; border-width: 1px; border-color: var(--line); border-left-width: 5px; border-left-color: var(--gold); padding: 6px 12px; margin: 0 6px 6px 0; white-space: normal; align-self: flex-start; }
 .talkcard { max-width: 640px; }
 .talkask { font-size: 19px; white-space: normal; }
-.talkout { font-size: 15px; color: var(--accent); white-space: pre; margin: 6px 0 2px 0; }
+.talkout { font-size: 15px; color: var(--accent); white-space: pre-wrap; margin: 6px 0 2px 0; }
 .talknote { font-size: 16px; color: var(--ink); white-space: normal; -unity-font-style: bold; }
 .talkrow { flex-direction: row; align-items: center; margin: 8px 0; background-color: rgba(0, 0, 0, 0.35); border-radius: 8px; padding: 4px 8px; }
 .light .talkrow { background-color: rgba(0, 0, 0, 0.07); }
@@ -271,3 +271,14 @@ Button.lock:hover, Button.lock:focus { background-color: rgba(80, 200, 230, 0.45
 .talkfield #unity-text-input { background-color: rgba(0, 0, 0, 0.45); color: var(--ink); border-color: var(--accent); border-radius: 6px; font-size: 18px; min-height: 38px; padding-left: 8px; -unity-font-definition: resource("Fonts/RedHatMono-Medium"); }
 .light .talkfield #unity-text-input { background-color: rgba(255, 255, 255, 0.95); }
 .talkbook { margin: 4px 0; padding: 6px 10px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.06); }
+/* a question's choices after you answer: they stay readable (Unity would fade them to half), the right one marked in green, yours outlined */
+.answered:disabled { opacity: 1; color: var(--ink); }
+.answered.rightopt { border-color: var(--ok); border-width: 2px; border-left-width: 6px; }
+.answered.pickedopt { border-width: 2px; }
+.phone .qhud { font-size: 13px; padding: 4px 8px; }
+.phone .chip Label { font-size: 13px; }
+.talkrow { flex-wrap: wrap; }
+.talkfield { min-width: 160px; }
+.slotrow { flex-wrap: wrap; }
+.slotrow > Label { flex-shrink: 1; flex-basis: 160px; flex-grow: 1; white-space: normal; }
+.slotbtns { flex-shrink: 0; margin-left: auto; }

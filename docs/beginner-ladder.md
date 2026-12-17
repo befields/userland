@@ -1,4 +1,4 @@
-# Userland for absolute beginners: the lesson ladder (draft for review)
+# Userland for absolute beginners: the lesson ladder
 
 Goal: someone who has never seen a terminal finishes the first level knowing what a command is, and each level adds a few commands on top of the last. Same look (the 3D home world), same learning machinery (why cards, comeback questions, teaching end card).
 
@@ -12,7 +12,7 @@ Three beginner courses teach Linux in nearly the same order:
 
 ## How a lesson plays (the fix for "when do I type, and what?")
 
-Area 1 is a free-roaming quest (built 2026-12-17, replacing the first coach-card levels). There is no terminal on screen while you walk.
+All ten areas are a free-roaming quest (built 2026-12-17, replacing the first coach-card levels). There is no terminal on screen while you walk.
 
 1. **Learn at a shrine.** Walking into a glowing shrine opens a box that says what one command does in one sentence and shows it exactly. You type it in the box and press Enter; it goes into your **Command Book**.
 2. **Use it somewhere else.** Obstacles (a gatekeeper, a lost ghost, a sealed crate) ask a question, never a command: "Who are you?", "Where are we?", "What's inside?". You answer with a command you learned at a different shrine, so recall happens away from where you learned it. A wrong answer says what the command you typed really does; from the second miss the box points to the Command Book.
@@ -22,20 +22,20 @@ An area card ends the area: what you can now do, one question, and the real comm
 
 ## The ladder
 
-| Level | You learn | Commands | In the world |
+| Area | You learn | Commands | In the world |
 | --- | --- | --- | --- |
-| 1. Home | What a command is; who and where you are; what's in a folder; moving | `whoami`, `pwd`, `ls`, `cd` | Shrines teach, obstacles ask, three seals on the garden gate, the Glitch (built) |
-| 2. Explore | Hidden files, paths, going up, home (`~`) | `ls -a`, `cd ..`, `cd`, `clear` | The hidden folder (planned) |
-| 3. Read the notes | Reading files, long files, the start of a file | `cat`, `less`, `head` | The owner's notes and vault (planned) |
-| 4. Help | Every command explains itself | `man`, `--help` | A library; the answer to a riddle is in a man page |
-| 5. Make and tidy | Making, copying, moving, renaming, deleting (and that `rm` has no undo) | `mkdir`, `touch`, `echo text > file`, `cp`, `mv`, `rm` | Build a camp, sort a messy room |
-| 6. Find | Wildcards, searching inside files, counting, pipes | `*`, `grep`, `wc -l`, `sort`, `\|` | Find the one scroll that mentions the key |
-| 7. Who can use a file | Owner, group, everyone; read, write, run | `ls -l`, `chmod u+x`, `./script` | Today's lock plates come back here, now with the real commands |
-| 8. The superuser and software | Why `sudo` exists; installing software | `sudo`, `dnf install`, `dnf remove` | The package market |
-| 9. Running programs | Processes, PIDs, stopping one | `ps`, `top`, `kill` | Runaway creatures in the garden |
-| 10. Services | Programs that run in the background; logs | `systemctl status`, `systemctl start`, `journalctl -u` | The unit vault |
+| 1. Home (`/home/you`) | What a command is; who and where you are; what's in a folder; moving | `whoami`, `pwd`, `ls`, `cd` | A gatekeeper, a lost ghost, a sealed crate; the garden gate; the Glitch |
+| 2. Hidden things (the garden) | Hidden names, going up, going home (`~`), a clean screen | `ls -a`, `cd ..`, `cd ~`, `clear` | A mole, a climber, a pigeon; the hedge to `.cache`; the Shade |
+| 3. The owner's notes (`~/.trash`) | Reading files, long files, the start of a file | `cat`, `less`, `head` | A bird, an archivist, a courier; the west gate (`head -n 1 key.txt`); the Shredder (file paths) |
+| 4. The library (`/usr/share/man`) | Every command explains itself | `man`, `--help` | A riddler, a clerk, a wizard; the library door (`man man`); the Babel |
+| 5. The workshop (`/tmp`) | Making, copying, moving, renaming, deleting (and that `rm` has no undo) | `mkdir`, `touch`, `echo text > file`, `cp`, `mv`, `rm` | A camper, a scribe, twins, a sorter; the workshop door; the Clutter |
+| 6. The marsh of logs (`/var/log`) | Searching inside files, counting, sorting, pipes, wildcards | `grep`, `wc -l`, `sort`, `\|`, `*` | A frog, a counter, a librarian, a sieve; the marsh gate (a pipe); the Bog Hydra |
+| 7. Who can use a file (`~/bin`) | Owner, group, everyone; read, write, run | `ls -l`, `chmod`, `./script` | An inspector, a lamp keeper, a locksmith; the broken bridge (`./bridge.sh`); the Gatecrasher |
+| 8. Software (`/usr`) | Why `sudo` exists; finding, installing and removing software | `sudo`, `dnf search`, `dnf install`, `dnf remove` | A merchant, a warden, a hoarder; the market gate (`cowsay`); the Package Hydra |
+| 9. Running programs (`/proc`) | Processes, PIDs, stopping one politely or by force | `ps`, `top`, `kill`, `kill -9` | A census taker, a watchman, hog, stubborn; the process gate (thief); the Forkstorm |
+| 10. Services (`/etc/systemd/system`) | Background services, now and at boot; logs | `systemctl status`, `start`, `stop`, `enable`, `journalctl -u` | A lamplighter, a night watch, a bell ringer, a doctor; the vault door; the Hung Daemon; the vault |
 
-Area 1 is built (2026-12-17). The earlier coach-card versions of levels 1 to 3 are still in the code, walled off behind the quest.
+All ten areas are built (2026-12-17). The earlier coach-card versions of levels 1 to 3 are still in the code, walled off behind the quest.
 
 ## What happens to what exists
 

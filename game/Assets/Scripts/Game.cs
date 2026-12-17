@@ -103,8 +103,8 @@ public sealed partial class Game : MonoBehaviour
         ClearWorld(); LoadMap(S.map); hero = new Vector2(S.x, S.y); if (!Walkable(hero)) hero = spawn; PlaceHero(true); StartPlay();
     }
     void StartPlay() { ResetOverlays(); screen = "play"; HideScreens(); synth.Music(MusicHere()); RefreshHud(); }
-    string MusicHere() => mapName == "vault" ? (InBossRoom() && !Flag("boss") ? "boss" : "vault") : mapName == "bazaar" && InLair() && !Flag("hydra-gone") ? "boss" : "home";
-    bool InLair() => mapName == "bazaar" && TileOf(hero).y <= 15;
+    string MusicHere() => Look == "vault" ? (InBossRoom() && !Flag("boss") ? "boss" : "vault") : mapName == "bazaar" && InLair() && !Flag("hydra-gone") ? "boss" : "home";
+    bool InLair() => !Quest && mapName == "bazaar" && TileOf(hero).y <= 15;
 
     // ---------- the map ----------
     static readonly Dictionary<(string, int, int), string> SignNames = new()
@@ -127,10 +127,14 @@ public sealed partial class Game : MonoBehaviour
         var lines = Resources.Load<TextAsset>("Maps/" + name).text.Replace("\r", "").Split('\n').Where(l => l.Length > 0).ToArray();
         H = lines.Length; W = lines[0].Length; grid = new char[W, H];
         int logIdx = 0, mobIdx = 0;
-        char floor = name == "vault" ? '_' : name == "bazaar" ? '%' : '.';
+        char floor = name is "vault" or "library" or "proc" ? '_' : name is "bazaar" or "workshop" ? '%' : '.';
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
         {
             char c = lines[y][x]; grid[x, y] = c;
+            if (Quest && Beginner && (name == "bazaar" && "PsYcNWo".IndexOf(c) >= 0 || name == "vault" && "PsSprwJfHIE".IndexOf(c) >= 0 || name == "overworld" && "lnbOV".IndexOf(c) >= 0 || name is "library" or "workshop" or "proc" && c == 'P'))
+            {   // the quest places its own things: the old markers are floor
+                grid[x, y] = name == "bazaar" && y <= 15 ? '_' : floor; if (c == 'P') spawn = new Vector2(x + .5f, -y - .9f); continue;
+            }
             if (name == "bazaar" && "PsYcNWo".IndexOf(c) >= 0)
             {
                 var p = new Vector2Int(x, y); grid[x, y] = y <= 15 ? '_' : floor;
@@ -181,9 +185,9 @@ public sealed partial class Game : MonoBehaviour
                 }
             }
         }
-        if (name == "vault") MakeBoss();
+        if (name == "vault" && !Quest) MakeBoss();
         if (name == "vault" && Flag("inc1") && !Flag("inc1-stray-dead")) { var m = AddMob("stray", "stray", new Vector2(13.5f, -4.9f)); if (m != null) { m.pid = IncPid; m.hidden = !Flag("inc1-seen"); m.speed = .9f; } }
-        if (Quest && Beginner && name == "overworld") QPlace();
+        if (Quest && Beginner) QPlace(name);
         BuildMap(); RefreshThings(); BuildMotes();
     }
 
@@ -209,6 +213,7 @@ public sealed partial class Game : MonoBehaviour
     char Cell(int x, int y)
     {
         char c = grid[x, y];
+        if (Quest) switch (c) { case '^': case 'L': return '_'; case '*': return '%'; }
         switch (c)
         {
             case '=': return Flag("bridge") ? 'b' : '=';
@@ -219,9 +224,9 @@ public sealed partial class Game : MonoBehaviour
         }
         return c;
     }
-    bool Revealed(int x, int y) => Flag("reveal:" + x + "," + y);
-    public bool GateOpen(char g) => g switch { 'A' => Flag("unit:hall"), 'C' => Flag("unit:bridge"), 'D' => Flag("unit:lamp"), 'G' => Flag("forkDone"), 'Q' => Flag("rpmq"), 'Z' => Flag("pkg:keyring"), 'U' => Quest ? Flag("q:gate") : Beginner ? Lvl >= 2 : Flag("area2-open"), _ => false };
-    const string Gates = "ABCDGQZU";
+    bool Revealed(int x, int y) => Quest ? QRevealed(x, y) : Flag("reveal:" + x + "," + y);
+    public bool GateOpen(char g) => Quest ? QGateOpen(g) : g switch { 'A' => Flag("unit:hall"), 'C' => Flag("unit:bridge"), 'D' => Flag("unit:lamp"), 'G' => Flag("forkDone"), 'Q' => Flag("rpmq"), 'Z' => Flag("pkg:keyring"), 'U' => Quest ? Flag("q:gate") : Beginner ? Lvl >= 2 : Flag("area2-open"), _ => false };
+    const string Gates = "ABCDGQZU456789";
 
     bool SolidCell(int x, int y)
     {
@@ -238,7 +243,7 @@ public sealed partial class Game : MonoBehaviour
         foreach (var t in things)
         {
             bool show = true; string key = t.kind + cfg.theme;
-            if (QKinds.Contains(t.kind)) { show = QShow(t); t.lit = QLit(t); key += t.lit + "|" + SealsBroken; }
+            if (QKinds.Contains(t.kind)) { show = QShow(t); t.lit = QLit(t); key += t.lit + "|" + QThingsKey(); }
             switch (t.kind)
             {
                 case "stone": case "log": key += t.lit; break;
@@ -271,7 +276,7 @@ public sealed partial class Game : MonoBehaviour
     public static Vector2Int TileOf(Vector2 p) => new Vector2Int(Mathf.FloorToInt(p.x), Mathf.FloorToInt(-p.y));
     public string Pwd => zone?.path ?? "/";
     bool InZone(Vector2Int t, Zone z) => z != null && z.map == mapName && t.x >= z.x0 && t.x <= z.x1 && t.y >= z.y0 && t.y <= z.y1;
-    bool InBossRoom() => mapName == "vault" && TileOf(hero).y <= 7;
+    bool InBossRoom() => !Quest && mapName == "vault" && TileOf(hero).y <= 7;
 
     // Where `cd PATH` puts you.
     public static readonly Dictionary<string, (string map, int x, int y)> Arrivals = new()
@@ -279,6 +284,7 @@ public sealed partial class Game : MonoBehaviour
         ["/home/you"] = ("overworld", 36, 39), ["/home/you/garden"] = ("overworld", 38, 30), ["/home/you/.trash"] = ("overworld", 45, 11), ["/home/you/.cache"] = ("overworld", 51, 38),
         ["/home/you/bin"] = ("overworld", 30, 8), ["/etc"] = ("overworld", 12, 9), ["/var/log"] = ("overworld", 11, 22), ["/etc/systemd/system"] = ("vault", 19, 37),
         ["/usr"] = ("bazaar", 21, 44), ["/usr/bin"] = ("bazaar", 17, 32), ["/usr/share"] = ("bazaar", 37, 31), ["/usr/lib64"] = ("bazaar", 36, 14),
+        ["/usr/share/man"] = ("library", 15, 22), ["/tmp"] = ("workshop", 17, 24), ["/proc"] = ("proc", 15, 22),
     };
 
     public void Travel(string path)
@@ -287,6 +293,7 @@ public sealed partial class Game : MonoBehaviour
         if (a.map != mapName) { LoadMap(a.map); }
         hero = new Vector2(a.x + .5f, -a.y - .9f); PlaceHero(true); synth.Play("door");
         synth.Music(MusicHere()); SaveGame();
+        if (Quest) return;
         if (a.map == "vault" && !Flag("intro:vault")) { SetFlag("intro:vault"); RegionCard(1); }
         if (a.map == "bazaar" && !Flag("intro:bazaar")) { SetFlag("intro:bazaar"); RegionCard(2); }
     }
@@ -779,8 +786,20 @@ public sealed partial class Game : MonoBehaviour
             case "coachhint": CoachHint(); break;
             case "qopen": { var qs = QSpots.FirstOrDefault(x => x.id == c.text); if (qs != null) QOpen(qs); break; }
             case "qtype": QSubmit(c.text); break;
-            case "qgo": { var qs = QSpots.FirstOrDefault(x => x.id == c.text); if (qs != null) { hero = new Vector2(qs.at.x + .5f, -(qs.at.y + 1) - .9f); facing = 1; walkPath = null; PlaceHero(true); } break; }
-            case "qlearn": foreach (var qc in QCommands) SetFlag("q:learn:" + qc); RefreshThings(); break;
+            case "qgo": { var qs = QSpots.FirstOrDefault(x => x.id == c.text); if (qs != null) { if (qs.map != mapName) LoadMap(qs.map); hero = new Vector2(qs.at.x + .5f, -(qs.at.y + 1) - .9f); facing = 1; walkPath = null; PlaceHero(true); } break; }
+            case "qlearn": foreach (var qc in c.n > 1 ? QAreaOf(c.n).keys : QCommands) SetFlag("q:learn:" + qc); RefreshThings(); break;
+            case "qarea": // tests: every area before n done, then go to area n
+                for (int a = 1; a < c.n; a++) { foreach (var k in QAreaOf(a).keys) SetFlag("q:learn:" + k); foreach (var sp in QSpots.Where(x => x.area == a && x.seal != null)) SetFlag("q:" + sp.seal); SetFlag(GateFlag(a)); SetFlag(BossFlag(a)); SetFlag(DoneFlag(a)); SetFlag("q:intro:" + a); if (a == 7) SetFlag("bridge"); }
+                SetFlag("q:intro:" + c.n); SaveGame(); HideScreens(); screen = "play";
+                { var st = QAreaOf(c.n).start ?? "/home/you/garden"; if (Arrivals.ContainsKey(st)) Travel(st); }
+                Redraw(); RefreshHud(); break;
+            case "qquit": QPagerQuit(); break;
+            case "legible": testResult = LegibilityReport(); break;
+            case "welcome": Welcome(); break;
+            case "qspots": testResult = string.Join(",", QSpots.Where(q => q.area == c.n).Select(q => q.id)); break;
+            case "qbook": QToggleBook(); break;
+            case "qdone": ShowAreaDone(c.n); break;
+            case "qclose": QClose(); break;
             case "lstep": SetValue("lstep", c.n.ToString()); coachSee = false; coachHint = 0; SaveGame(); break;
             case "walkto": testResult = WalkTo(c.x, c.y) ? "ok" : "nopath"; break;
             case "teleport": walkPath = null; walking = false; stepWalk = false; hero = new Vector2(c.x + .5f, -c.y - .9f); PlaceHero(true); break;
@@ -812,7 +831,7 @@ public sealed partial class Game : MonoBehaviour
     }
     string testResult = "";
 
-    [Serializable] class Pub { public int lvl, lstep, lights, mapped, notes, seals, learnedN, bossRound; public bool vaultOpen, gateOpen, bossBeaten; public string objective, qhud, talk; public string coach, coachSaid; public string screen, map, zone, dialogTitle, dialogText, testResult, theme, version, goal, goalTitle, goalHow, promptText, goalMap, goalCmd, checkId, goalTag, goalUse, screenText, ringLine, ringTitle, ringSub; public bool sudo; public int x, y, mem, maxMem, mobsLeft, goalX, goalY; public bool booth, walking, motion, pad, ready, promptOpen, music, sfx, easy, marker, edgeArrow; public float seconds, boothT, panelScale; public List<string> learned, flags, console, mobs, labels, ring, overflow, checkOptions, cardText; public int sw, sh; }
+    [Serializable] class Pub { public int lvl, lstep, lights, mapped, notes, seals, learnedN, bossRound, area, aseals, alearned, around; public bool apaging, agate, aboss; public bool vaultOpen, gateOpen, bossBeaten; public string objective, qhud, talk; public string coach, coachSaid; public string screen, map, zone, dialogTitle, dialogText, testResult, theme, version, goal, goalTitle, goalHow, promptText, goalMap, goalCmd, checkId, goalTag, goalUse, screenText, ringLine, ringTitle, ringSub; public bool sudo; public int x, y, mem, maxMem, mobsLeft, goalX, goalY; public bool booth, walking, motion, pad, ready, promptOpen, music, sfx, easy, marker, edgeArrow; public float seconds, boothT, panelScale; public List<string> learned, flags, console, mobs, labels, ring, overflow, checkOptions, cardText; public int sw, sh; }
     Goal pubGoal;
     void Publish()
     {
@@ -824,7 +843,7 @@ public sealed partial class Game : MonoBehaviour
             learned = S.learned, flags = S.flags, seconds = S.seconds, boothT = boothT, testResult = testResult, dialogTitle = dialogTitleText, dialogText = dialogBodyText,
             console = consoleLines.Select(l => l.text).ToList(), mobs = mobs.Select(m => $"{m.kind}:{m.pid}:{TileOf(m.pos).x},{TileOf(m.pos).y}:{(m.hidden ? "hidden" : "seen")}:{m.ppid}:{(m.parent ? "parent" : "")}").ToList(),
             mobsLeft = mobs.Count, checkId = checkNow?.id ?? "", checkOptions = checkOrder, cardText = cardTexts, goalTag = guideBuilt ? goalTag.text : "", pad = padVisible, promptOpen = promptFocused, music = cfg.music, sfx = cfg.sfx, easy = Easy, goal = goalId, goalX = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.x : -1, goalY = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.y : -1, goalMap = pubGoal?.map ?? "", goalCmd = pubGoal?.cmd ?? "", goalUse = pubGoal?.use ?? "", screenText = screen is "play" or "ring" || screenWrap == null ? "" : string.Join("\n", screenWrap.Query<Label>().ToList().Select(l => l.text)), goalTitle = guideBuilt ? goalTitle.text : "", goalHow = guideBuilt ? goalHow.text : "", marker = guideBuilt && marker.activeSelf, edgeArrow = guideBuilt && edgeArrow.resolvedStyle.display == DisplayStyle.Flex, promptText = prompt != null ? prompt.value : "", panelScale = panelScale, ring = ringItems, ringLine = ringLine?.text ?? "", ringTitle = ringTitle?.text ?? "", ringSub = ringSub?.text ?? "", sudo = bSudo, overflow = lastOverflow, sw = Screen.width, sh = Screen.height,
-            labels = labelTexts, lvl = Beginner ? Lvl : 0, lstep = LvlStep, seals = SealsBroken, learnedN = LearnedCount, bossRound = GlitchRound, gateOpen = GateOpenQ, bossBeaten = GlitchBeaten, qhud = qHud != null ? qHud.text : "", talk = screen == "talk" && qAsk != null ? qTitle + "|" + qAsk.text + "|" + qNote.text + "|" + qOut.text : "", lights = LightsOn, mapped = PlacesMapped, notes = NotesRead, vaultOpen = VaultOpen, objective = coachObj != null ? coachObj.text : "", coach = coachBox == null ? "" : coachTag.text + "|" + coachTitle.text + "|" + coachLearn.text + "|" + coachNoteLbl.text + "|" + coachHintLbl.text, coachSaid = coachSee && coachSeeLbl != null ? coachSeeLbl.text : "",
+            labels = labelTexts, lvl = Beginner ? Lvl : 0, lstep = LvlStep, seals = SealsBroken, learnedN = LearnedCount, bossRound = GlitchRound, gateOpen = GateOpenQ, bossBeaten = GlitchBeaten, area = CurArea, aseals = SealsOf(CurArea), alearned = LearnedOf(CurArea), around = RoundOf(CurArea), agate = Flag(GateFlag(CurArea)), aboss = Flag(BossFlag(CurArea)), apaging = qPager != null, qhud = qHud != null ? qHud.text : "", talk = screen == "talk" && qAsk != null ? qTitle + "|" + qAsk.text + "|" + qNote.text + "|" + qOut.text : "", lights = LightsOn, mapped = PlacesMapped, notes = NotesRead, vaultOpen = VaultOpen, objective = coachObj != null ? coachObj.text : "", coach = coachBox == null ? "" : coachTag.text + "|" + coachTitle.text + "|" + coachLearn.text + "|" + coachNoteLbl.text + "|" + coachHintLbl.text, coachSaid = coachSee && coachSeeLbl != null ? coachSeeLbl.text : "",
         };
         Platform.Publish(JsonUtility.ToJson(p));
     }
