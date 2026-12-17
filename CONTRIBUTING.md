@@ -11,7 +11,7 @@ Thanks for helping. Small pull requests are easiest to review: one idea per pull
 
 ## Build and test
 
-Open `game/` in Unity 6, or build from the command line as the README's "Build" section shows; "Test" lists the headless checks.
+Open `game/` in Unity 6, or build from the command line as the README's "Run, build, test" section shows. [`docs/development.md`](docs/development.md) lists what each headless test group checks.
 
 ## House rules
 
