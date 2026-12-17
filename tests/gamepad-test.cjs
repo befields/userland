@@ -26,14 +26,14 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   await L.closeDialogs(page); await pause(200); s = await tap(9); ok(s.screen === 'menu', `gamepad: Start opens the menu (screen ${s.screen})`);
   s = await tap(1); ok(s.screen === 'play', 'gamepad: B goes back');
   s = await tap(1); ok(s.screen === 'play', 'gamepad: B in the world does nothing (no surprise menu)');
-  await cmd(page, { cmd: 'teleport', x: 35, y: 38 }); await cmd(page, { cmd: 'face', n: 2 }); await pause(300);
-  s = await tap(0); ok(s.screen === 'play' && s.console.some((l) => /cat README/.test(l)), 'gamepad: A next to a file says how to read it in the terminal');
-  // keys: Enter opens the terminal; there letters type and the arrows recall commands, as in a real terminal
-  s = await cmd(page, { cmd: 'noop' }); ok(!s.promptOpen, 'in play the keys walk (the terminal is closed)');
-  await page.keyboard.press('Enter'); s = await L.until(page, (q) => q.promptOpen, 'Enter opens the terminal', 3000); ok(s.promptOpen, 'Enter opens the terminal');
-  await page.keyboard.type('whoami'); await page.keyboard.press('Enter'); await pause(400); s = await cmd(page, { cmd: 'noop' }); ok(s.console.includes('you'), 'typing whoami and Enter runs it');
-  await page.keyboard.press('ArrowUp'); await pause(300); s = await cmd(page, { cmd: 'noop' }); ok(s.promptText === 'whoami', `Up brings back the last command (${s.promptText})`);
-  await page.keyboard.press('Escape'); await pause(400); s = await cmd(page, { cmd: 'noop' }); ok(s.screen === 'play' && !s.promptOpen, 'Esc in the terminal goes back to walking');
+  await cmd(page, { cmd: 'qgo', text: 'shrine-whoami' }); await pause(300);
+  s = await tap(0); s = await L.until(page, (q) => q.screen === 'talk', 'A opens the shrine', 3000); ok(/whoami/.test(s.talk), 'gamepad: A next to a shrine opens its terminal');
+  s = await tap(1); s = await L.until(page, (q) => q.screen === 'play', 'B closes it', 3000); ok(true, 'gamepad: B leaves the terminal');
+  // keys in the pop-up terminal: letters type, Enter runs, Esc goes back to walking
+  s = await cmd(page, { cmd: 'noop' }); ok(!s.promptOpen, 'in play there is no terminal: the keys walk');
+  await page.keyboard.press('KeyE'); s = await L.until(page, (q) => q.screen === 'talk', 'E opens the shrine', 3000); await pause(250);
+  await page.keyboard.type('whoami'); await page.keyboard.press('Enter'); await pause(400); s = await cmd(page, { cmd: 'noop' }); ok(/you/.test(s.talk) && s.learnedN === 1, 'typing whoami and Enter runs it and learns it');
+  await L.click(page, 'Got it', { to: 'play' }); await pause(300);
   await page.keyboard.press('Escape'); await pause(400); s = await cmd(page, { cmd: 'noop' }); ok(s.screen === 'menu', 'Esc while walking opens the menu');
   L.clean(page, 'gamepad'); await b.close(); L.done();
 })().catch((e) => { console.error(e.message); process.exit(1); });

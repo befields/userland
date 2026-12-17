@@ -57,11 +57,11 @@ public sealed partial class Game
         PromptFocusable(false); // only Enter, /, the Type button or a click opens it: never the arrow keys moving focus
         prompt.RegisterCallback<PointerDownEvent>(_ => FocusPrompt(), TrickleDown.TrickleDown);
         promptHint = Lbl("E next to something builds a command · Enter types one", "prompthint", consoleEl);
-        prompt.RegisterCallback<FocusInEvent>(_ => { promptFocused = true; if (!Beginner) padMove = Vector2.zero; });
+        prompt.RegisterCallback<FocusInEvent>(_ => { if (Quest) { prompt.schedule.Execute(() => prompt.Blur()); promptFocused = false; return; } promptFocused = true; if (!Beginner) padMove = Vector2.zero; });
         prompt.RegisterCallback<FocusOutEvent>(_ => { promptFocused = false; PromptFocusable(false); });
         prompt.RegisterValueChangedCallback(e => { if (e.newValue == "/" && Time.frameCount <= promptFocusFrame + 4) prompt.SetValueWithoutNotify(""); }); // the / that opened the prompt
         prompt.RegisterCallback<KeyDownEvent>(OnPromptKey, TrickleDown.TrickleDown);
-        if (InsideLinux && !Beginner) { row.style.display = DisplayStyle.None; promptHint.style.display = DisplayStyle.None; } // nothing to type in Inside Linux
+        if (InsideLinux && !Beginner || Quest) { row.style.display = DisplayStyle.None; promptHint.style.display = DisplayStyle.None; } // nothing to type in Inside Linux
 
         // touch pad
         padEl = El("pad", hudLayer); padEl.pickingMode = PickingMode.Ignore;
@@ -178,13 +178,14 @@ public sealed partial class Game
         root.EnableInClassList("withpad", padVisible);
         promptHint.text = padVisible ? "Tap something, or Cmds, to build a command" : promptFocused ? "Type a command · Tab completes · Esc to walk again" : "E next to something builds a command · Enter types one";
         promptHint.style.display = S.learned.Count < 3 || padVisible ? DisplayStyle.Flex : DisplayStyle.None;
-        if (Beginner) { promptHint.text = "Enter: open the terminal and run a command  ·  Esc: back to walking  ·  Up arrow: your last command"; promptHint.style.display = DisplayStyle.Flex; }
+        if (Beginner) { promptHint.text = Quest ? "Arrows walk  ·  walk into things (or E) to use them  ·  B: Command Book  ·  ?: where next" : "Enter: open the terminal and run a command  ·  Esc: back to walking  ·  Up arrow: your last command"; promptHint.style.display = DisplayStyle.Flex; }
         RedrawConsole();
     }
 
     // ---------- console ----------
     public void Say(string text, string cls)
     {
+        qCap?.AddRange(Content.Clean(text).Split('\n')); // what a command printed, for the pop-up terminal
         if (capture != null && cls != "err" && cls != "cmd") { foreach (var l in Content.Clean(text).Split('\n')) capture.Add(l); return; }
         foreach (var l in Content.Clean(text).Split('\n')) consoleLines.Add((l, cls));
         while (consoleLines.Count > 40) consoleLines.RemoveAt(0);
@@ -196,7 +197,7 @@ public sealed partial class Game
         consoleBody.Clear(); int show = Beginner ? (root.ClassListContains("short") ? 4 : root.ClassListContains("phone") ? 6 : 9) : root.ClassListContains("short") ? 3 : root.ClassListContains("phone") ? 4 : 5;
         var last = consoleLines.Skip(Mathf.Max(0, consoleLines.Count - show)).ToList();
         for (int i = 0; i < last.Count; i++) { var l = Lbl(last[i].text, "line " + last[i].cls, consoleBody); if (i < last.Count - 2) l.AddToClassList("old"); }
-        if (last.Count == 0 && Beginner) Lbl("This is the terminal. Press Enter to type here.", "line", consoleBody);
+        if (last.Count == 0 && Beginner && !Quest) Lbl("This is the terminal. Press Enter to type here.", "line", consoleBody);
         else if (last.Count == 0) Lbl("Welcome. Walk with the arrows, WASD, the pad or a gamepad.", "line", consoleBody);
     }
 
@@ -226,7 +227,7 @@ public sealed partial class Game
         {
             if (t.hidden || t.kind is "item" or "mem" or "scroll" or "exit") continue;
             if (!(showAll && InZone(t.t, zone) || t == near || t.lit)) continue;
-            string text = t.kind == "chest" ? (Has(t.name) ? "(empty)" : "package") : t.kind == "npc" ? (t.name == "manifest" ? "Manifest" : "cron") : t.kind == "hydra" ? (Flag("hydra-gone") ? "" : "orphaned libraries") : t.kind == "hatch" ? "hatch" : t.kind == "plate" ? "port 9090" : t.name;
+            string text = QKinds.Contains(t.kind) ? QLabel(t) : t.kind == "chest" ? (Has(t.name) ? "(empty)" : "package") : t.kind == "npc" ? (t.name == "manifest" ? "Manifest" : "cron") : t.kind == "hydra" ? (Flag("hydra-gone") ? "" : "orphaned libraries") : t.kind == "hatch" ? "hatch" : t.kind == "plate" ? "port 9090" : t.name;
             if (t == near) text = "E · " + (text == "" ? "use" : text);
             Place(W3(TileCenter(t.t), t.kind == "hydra" ? 1.9f : t.kind is "plate" or "hatch" ? .55f : 1.2f), text, t == near ? "use" : t.lit ? "lit" : "");
         }
@@ -453,6 +454,15 @@ public sealed partial class Game
     public void ShowHelp()
     {
         var c = Card("help"); Lbl("How to play", "h2", c);
+        if (Quest)
+        {
+            Lbl("Your mission: the owner of this computer has vanished and locked their last file in a vault. Get into the vault. On the way you'll learn Linux from the very first command.", "p", c);
+            Lbl("Walk", "h3", c); Lbl("Arrow keys or WASD, the on-screen pad, a gamepad, or click a spot. Walk into things, or press E or Enter next to them, to use them.", "p", c);
+            Lbl("Learn at shrines", "h3", c); Lbl("Glowing shrines teach one command each. Type it once and it goes into your Command Book (B). Shrines are the only place the game shows a command.", "p", c);
+            Lbl("Answer what's in your way", "h3", c); Lbl("Things in your way ask a question, not a command: a lost ghost asks where you are. A small terminal opens; type the command that answers and press Enter. A wrong command explains what it does instead. Esc leaves.", "p", c);
+            Lbl("Area 1", "h3", c); Lbl("Break the three seals on the garden gate, open it with cd, and beat the Glitch in the garden. The ? button says where to go next.", "p", c);
+            Btn("Back", Back, "btn-primary", El("btns", c)); FocusFirst(); return;
+        }
         if (Beginner)
         {
             Lbl("Your mission: the owner of this computer has vanished, and you're taking it over. On the way you'll learn Linux from the very first command.", "p", c);
@@ -491,7 +501,7 @@ public sealed partial class Game
     public void ShowBook()
     {
         if (screen == "dialog") return;
-        if (Beginner) { ShowBBook(); return; }
+        if (Beginner) { if (Quest) ShowQBook(); else ShowBBook(); return; }
         if (InsideLinux) { ShowA1Book(); return; }
         var c = Card("book"); Lbl("Ability book", "h2", c); Lbl($"{S.learned.Count} of {Content.Abilities.Length} commands found.", "small", c);
         foreach (var a in Content.Abilities)
@@ -544,7 +554,7 @@ public sealed partial class Game
 
     void ShowRegionDone()
     {
-        if (Beginner) { if (CurLevel != null) ShowLevelDone(CurLevel); return; }
+        if (Beginner) { if (Quest) ShowAreaDone(); else if (CurLevel != null) ShowLevelDone(CurLevel); return; }
         if (InsideLinux) { A1Done(); return; }
         bool bazaar = Flag("hydra-gone") && mapName == "bazaar" || Flag("inc2-fixed");
         var c = Card("done"); int m = (int)(S.seconds / 60);
@@ -605,7 +615,7 @@ public sealed partial class Game
         initials = ""; var c = Card("booth-end");
         Lbl("Route complete!", "h2", c); Lbl("Your time: " + Fmt(t), "p bold", c);
         Lbl(Beginner ? "You ran your first Linux commands: whoami, pwd, ls, cd, cat, less and head." : InsideLinux ? "You read lock plates, opened the smallest lock that works and fixed a teammate's script." : "You read a file, stopped runaway processes, found a hidden path with ls -a and stopped every forkling.", "p", c);
-        var bq = S.flags.Where(f => f.StartsWith("due:")).Select(f => f.Substring(4).Split('=')[0]).Select(k => Content.Misses.TryGetValue(k, out var mm) ? mm.check : null).FirstOrDefault(x => x != null) ?? (Beginner ? "lv-less-quit" : InsideLinux ? "plate" : "fork");
+        var bq = S.flags.Where(f => f.StartsWith("due:")).Select(f => f.Substring(4).Split('=')[0]).Select(k => Content.Misses.TryGetValue(k, out var mm) ? mm.check : null).FirstOrDefault(x => x != null) ?? (Beginner ? (Quest ? "lv-pwd-what" : "lv-less-quit") : InsideLinux ? "plate" : "fork");
         Lbl("Your initials for today's top 10:", "p", c);
         var slots = El("initials", c); for (int i = 0; i < 3; i++) Lbl("_", "slot", slots).name = "slot" + i;
         var keys = El("btns", c);

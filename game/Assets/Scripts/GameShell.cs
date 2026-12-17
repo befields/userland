@@ -14,7 +14,7 @@ public sealed partial class Game
     public void RunCommand(string line, bool fromAct)
     {
         line = (line ?? "").Trim(); if (line.Length == 0) return;
-        if (screen != "play" && screen != "ring") return;
+        if (screen != "play" && screen != "ring" && screen != "talk") return; // talk: the pop-up terminal of area 1
         if (screen == "ring") CloseRing();
         Say("$ " + line, "cmd"); synth.Play("blip");
         if (!fromAct) { history.Remove(line); history.Add(line); histPos = history.Count; }
@@ -741,7 +741,7 @@ public sealed partial class Game
     // ---------- hints: a question, a nudge, then the answer (the answer fades like the Goal box) ----------
     public (string q, string nudge, string answer) NextHint()
     {
-        if (Beginner) return BHint();
+        if (Beginner) return Quest ? QHint() : BHint();
         if (InsideLinux) return A1Hint();
         if (!Has("cat")) return ("What's that glowing thing next to you?", "Walk onto it to pick it up.", "Step right onto the glowing item: that's cat.");
         if (!Flag("read:README")) return ("What does the stone next to you say?", "Stand by it and press E, or type cat.", "cat README");

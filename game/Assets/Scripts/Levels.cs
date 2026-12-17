@@ -339,6 +339,7 @@ public sealed partial class Game
     bool BInteract(Thing t)
     {
         if (!Beginner) return false;
+        if (QInteract(t)) return true;
         if (t.kind is "stone" or "sign" or "log") { Say(t.name + " is a file. To read it, press Enter and type: cat " + t.name, "ok"); return true; }
         Say("Press Enter to open the terminal and type a command.", ""); return true;
     }

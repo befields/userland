@@ -20,7 +20,7 @@ public partial class Game
     public bool VaultOpen => Lvl >= 3 && NotesRead == OwnerNotes.Length;
     public bool VaultDone => Flag("read:secret.txt");
     // how bright the world is: dark in level 1 until the lights come on
-    float LookDim => Beginner && mapName == "overworld" && bLight >= 0 ? bLight : 1f;
+    float LookDim => Beginner && !Quest && mapName == "overworld" && bLight >= 0 ? bLight : 1f;
 
     string Objective()
     {
@@ -58,8 +58,8 @@ public partial class Game
     {
         foreach (var g in new[] { bVault, bKiosk, bFogGarden, bFogCache }) if (g) Destroy(g);
         var P = Art.P;
-        // the terminal in the corner of the house
-        bKiosk = new GameObject("kiosk"); var kt = bKiosk.transform; kt.position = W3(TileCenter(Kiosk));
+        // the terminal in the corner of the house (the levels only; area 1's quest has shrines instead)
+        bKiosk = new GameObject("kiosk"); bKiosk.SetActive(!Quest); var kt = bKiosk.transform; kt.position = W3(TileCenter(Kiosk));
         var screenCol = Hex(IsLight ? "#139c88" : "#2ee6c8");
         Part(kt, Cube, new(0, .45f, .1f), new(.5f, .9f, .36f), L(C(P.stoneDark), .3f));
         Part(kt, Cube, new(0, 1.05f, 0), new(.78f, .56f, .1f), L(C(P.stone) * .55f, .3f), new(-14, 0, 0));

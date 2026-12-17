@@ -257,3 +257,15 @@ Button.lock:hover, Button.lock:focus { background-color: rgba(80, 200, 230, 0.45
 /* ---------- the mission line over the coach card ---------- */
 .coachmission { font-size: 13px; color: var(--accent); -unity-font-style: bold; letter-spacing: 1px; margin: 0 0 2px 0; white-space: normal; }
 .coachobj { font-size: 15px; color: var(--ink); -unity-font-style: bold; background-color: rgba(255, 210, 90, 0.16); border-radius: 6px; padding: 3px 8px; margin: 0 0 4px 0; white-space: normal; }
+
+/* ---------- area 1 quest: the objective line and the pop-up terminal ---------- */
+.qhud { position: absolute; left: 12px; top: 58px; max-width: 560px; font-size: 16px; -unity-font-style: bold; color: var(--ink); background-color: rgba(255, 210, 90, 0.22); border-radius: 8px; padding: 6px 12px; white-space: normal; }
+.talkcard { max-width: 640px; }
+.talkask { font-size: 19px; white-space: normal; }
+.talkout { font-size: 15px; color: var(--accent); white-space: pre; margin: 6px 0 2px 0; }
+.talknote { font-size: 16px; color: var(--ink); white-space: normal; -unity-font-style: bold; }
+.talkrow { flex-direction: row; align-items: center; margin: 8px 0; background-color: rgba(0, 0, 0, 0.35); border-radius: 8px; padding: 4px 8px; }
+.light .talkrow { background-color: rgba(0, 0, 0, 0.07); }
+.talkps { font-size: 16px; color: var(--accent); -unity-font-style: bold; margin-right: 6px; -unity-font-definition: resource("Fonts/RedHatMono-Medium"); }
+.talkfield { flex-grow: 1; font-size: 18px; margin: 0; }
+.talkbook { margin: 4px 0; padding: 6px 10px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.06); }

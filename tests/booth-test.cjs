@@ -7,15 +7,13 @@ const { ok, cmd, type, until, closeDialogs } = L;
   let s = await L.state(page); ok(s.booth && s.screen === 'booth-attract', 'booth mode opens on the attract screen');
   await page.keyboard.press('KeyX'); s = await until(page, (x) => x.screen === 'dialog', 'any key starts the route'); ok(s.dialogTitle === 'Booth route', 'any key starts the route with a short briefing');
   await closeDialogs(page); await cmd(page, { cmd: 'timescale', f: 2.5 });
-  // the booth route is levels 1 to 3: each command typed (or @x,y: walk there), then Next; between levels, the next-level button
-  const route = [['@31,39', 'whoami', 'pwd', 'hello', 'clear', 'pwd', 'whoami'], ['ls', 'cd garden', 'pwd', 'ls', 'cd ..', 'cd garden', 'cd', 'ls -a', 'cd .cache', 'cd', 'cd .cache|ls'], ['cat README', 'cd garden', 'less plants.txt', 'head plants.txt', 'cat notes.txt', 'cd|cd .cache|@53,38', 'cat secret.txt']];
-  for (let lv = 0; lv < route.length; lv++) {
-    for (const stepCmds of route[lv]) {
-      for (const c of stepCmds.split('|')) { if (c[0] === '@') { const [x, y] = c.slice(1).split(',').map(Number); await cmd(page, { cmd: 'teleport', x, y }); await new Promise((r) => setTimeout(r, 300)); continue; } await type(page, c); const st = await L.state(page); if (st.screen === 'less') await page.keyboard.press('KeyQ'); await new Promise((r) => setTimeout(r, 200)); }
-      await closeDialogs(page); await cmd(page, { cmd: 'coachnext' }); await new Promise((r) => setTimeout(r, 200));
-      const st = await L.state(page); if (st.screen === 'check') { await cmd(page, { cmd: 'answer', n: 0 }); await closeDialogs(page); }
-    }
-    if (lv < route.length - 1) { await until(page, (x) => x.screen === 'done', 'level card'); await cmd(page, { cmd: 'level', n: lv + 2 }); await closeDialogs(page); }
+  // the booth route is area 1: each spot opened and answered as a player would (shrines, seals, the gate, the Glitch)
+  const route = [['shrine-pwd', 'pwd'], ['ghost', 'pwd'], ['shrine-whoami', 'whoami'], ['guard', 'whoami'], ['shrine-ls', 'ls'], ['crate', 'ls'], ['shrine-cd', 'cd'], ['gate', 'cd garden'], ['glitch', 'whoami|pwd|ls']];
+  for (const [id, cmds] of route) {
+    if ((await L.state(page)).screen === 'check') { await cmd(page, { cmd: 'answer', n: 0 }); await closeDialogs(page); }
+    await cmd(page, { cmd: 'qgo', text: id }); await cmd(page, { cmd: 'qopen', text: id }); await new Promise((r) => setTimeout(r, 200));
+    for (const c of cmds.split('|')) { await cmd(page, { cmd: 'qtype', text: c }); await new Promise((r) => setTimeout(r, 150)); }
+    const st = await L.state(page); if (id === 'glitch') { const bt = (await L.buttons(page)).find((x) => x.t === 'Continue'); if (bt) await L.click(page, 'Continue'); } else if (st.screen === 'talk') { const bt = (await L.buttons(page)).find((x) => /^(Got it|Continue)$/.test(x.t)); if (bt) await L.click(page, bt.t); }
   }
   s = await until(page, (x) => x.screen === 'booth-end', 'the booth end card');
   ok(s.boothT > 5 && s.boothT < 600, `the route ends on the end card (booth time ${Math.round(s.boothT)} s)`);

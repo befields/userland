@@ -9,7 +9,7 @@ using UnityEngine.UIElements;
 
 public sealed class Thing
 {
-    public char marker; public string kind, name, id, vk; public Vector2Int t; public GameObject go; public Transform vis;
+    public char marker; public string kind, name, id, vk, qid; public Vector2Int t; public GameObject go; public Transform vis;
     public bool solid = true, hidden, lit; public int index; public float litUntil;
 }
 
@@ -183,6 +183,7 @@ public sealed partial class Game : MonoBehaviour
         }
         if (name == "vault") MakeBoss();
         if (name == "vault" && Flag("inc1") && !Flag("inc1-stray-dead")) { var m = AddMob("stray", "stray", new Vector2(13.5f, -4.9f)); if (m != null) { m.pid = IncPid; m.hidden = !Flag("inc1-seen"); m.speed = .9f; } }
+        if (Quest && Beginner && name == "overworld") QPlace();
         BuildMap(); RefreshThings(); BuildMotes();
     }
 
@@ -219,7 +220,7 @@ public sealed partial class Game : MonoBehaviour
         return c;
     }
     bool Revealed(int x, int y) => Flag("reveal:" + x + "," + y);
-    public bool GateOpen(char g) => g switch { 'A' => Flag("unit:hall"), 'C' => Flag("unit:bridge"), 'D' => Flag("unit:lamp"), 'G' => Flag("forkDone"), 'Q' => Flag("rpmq"), 'Z' => Flag("pkg:keyring"), 'U' => Beginner ? Lvl >= 2 : Flag("area2-open"), _ => false };
+    public bool GateOpen(char g) => g switch { 'A' => Flag("unit:hall"), 'C' => Flag("unit:bridge"), 'D' => Flag("unit:lamp"), 'G' => Flag("forkDone"), 'Q' => Flag("rpmq"), 'Z' => Flag("pkg:keyring"), 'U' => Quest ? Flag("q:gate") : Beginner ? Lvl >= 2 : Flag("area2-open"), _ => false };
     const string Gates = "ABCDGQZU";
 
     bool SolidCell(int x, int y)
@@ -237,6 +238,7 @@ public sealed partial class Game : MonoBehaviour
         foreach (var t in things)
         {
             bool show = true; string key = t.kind + cfg.theme;
+            if (QKinds.Contains(t.kind)) { show = QShow(t); t.lit = QLit(t); key += t.lit + "|" + SealsBroken; }
             switch (t.kind)
             {
                 case "stone": case "log": key += t.lit; break;
@@ -319,7 +321,7 @@ public sealed partial class Game : MonoBehaviour
             var cur = TileOf(hero + new Vector2(0, .2f)); var n = cur + d;
             bool free = !SolidCell(n.x, n.y) && !things.Any(t => t.solid && !t.hidden && t.t == n);
             walkPath = free ? new List<Vector2Int> { n } : null;
-            if (!free) { var c = new Vector2(cur.x + .5f, -cur.y - .9f); if ((c - hero).sqrMagnitude > .0004f) walkPath = new List<Vector2Int> { cur }; } // settle on this tile
+            if (!free) { QBump(n); var c = new Vector2(cur.x + .5f, -cur.y - .9f); if ((c - hero).sqrMagnitude > .0004f) walkPath = new List<Vector2Int> { cur }; } // settle on this tile
             stepWalk = true; walking = walkPath != null; walkStuckT = 0; walkLast = hero; pendingAct = false; pendingFace = null; PlaceHero();
         }
         move = Vector2.zero;
@@ -440,7 +442,7 @@ public sealed partial class Game : MonoBehaviour
         return best;
     }
     // What E uses: a thing on a tile next to you (or under you), the one you face first. It is labelled "E" on the map.
-    static readonly HashSet<string> Usable = new() { "stone", "sign", "log", "chest", "npc", "hydra", "hatch", "lamp", "plate" };
+    static readonly HashSet<string> Usable = new() { "stone", "sign", "log", "chest", "npc", "hydra", "hatch", "lamp", "plate", "shrine", "guard", "ghost", "crate", "gate", "glitch" };
     public Thing NearUsable()
     {
         var me = TileOf(hero + new Vector2(0, .2f)); var f = me + (facing switch { 0 => Vector2Int.down, 1 => Vector2Int.up, 2 => Vector2Int.left, _ => Vector2Int.right });
@@ -702,7 +704,7 @@ public sealed partial class Game : MonoBehaviour
         float limit = screen == "booth-attract" ? float.MaxValue : 60f;
         if (idleT > limit && screen != "staff" && screen != "pin") { idleT = 0; ShowBoothAttract(); }
     }
-    public void BoothStart() { boothT = 0; idleT = 0; NewGame(0); Dialog("Booth route", Beginner ? "Three minutes. Your mission: take over a computer whose owner vanished. You'll learn your first Linux commands: who and where you are, how to look around, and how to read a file.\nArrows walk. Enter opens the terminal to type; Esc goes back to walking. The card at the top says what to do." : InsideLinux ? "Three minutes. You'll learn who can use a file on Linux: read a lock plate, open the smallest lock that works, and fix a teammate's script.\nMove with the arrows, WASD, the pad or a gamepad: one press, one step. Walk up to something and press E (or A, or tap it)." : "Three minutes. You'll learn to read a file with cat, find hidden files with ls -a, and stop a process, and a whole family of copies, with kill.\nMove with the arrows, WASD, the pad or a gamepad: one press, one step. E (or A) next to something lets you build a command for it, no typing. Space builds a kill."); }
+    public void BoothStart() { boothT = 0; idleT = 0; NewGame(0); Dialog("Booth route", Beginner ? "Three minutes. Your mission: get into the vault of a computer whose owner vanished. Glowing shrines teach commands; things in your way ask questions you answer with them. Break the three seals on the garden gate and beat the Glitch.\nArrows walk. Walk into things (or press E) to use them." : InsideLinux ? "Three minutes. You'll learn who can use a file on Linux: read a lock plate, open the smallest lock that works, and fix a teammate's script.\nMove with the arrows, WASD, the pad or a gamepad: one press, one step. Walk up to something and press E (or A, or tap it)." : "Three minutes. You'll learn to read a file with cat, find hidden files with ls -a, and stop a process, and a whole family of copies, with kill.\nMove with the arrows, WASD, the pad or a gamepad: one press, one step. E (or A) next to something lets you build a command for it, no typing. Space builds a kill."); }
     void BoothFinish() { ShowBoothEnd(boothT); }
 
     // In play the arrows walk. A button clicked with the mouse (or one the builder focused) keeps keyboard focus, and
@@ -722,6 +724,7 @@ public sealed partial class Game : MonoBehaviour
         if (k != null && k.leftCtrlKey.isPressed && k.leftAltKey.isPressed && k.sKey.wasPressedThisFrame) { OpenStaff(); return; }
         if (promptFocused && Beginner && g != null && screen == "play") { if (g.startButton.wasPressedThisFrame) { ShowPause(); return; } if (g.buttonSouth.wasPressedThisFrame) Act(); } // the gamepad still works while the terminal has the cursor
         if (promptFocused) return;
+        if (screen == "talk") { if ((k != null && k.escapeKey.wasPressedThisFrame || g != null && g.buttonEast.wasPressedThisFrame) && Time.frameCount > promptCloseFrame + 1) QClose(); return; } // the pop-up terminal has the keys
         DropUiFocus();
         if (screen == "less") { if (k != null) LessKeys(k); return; }
         if (screen == "booth-attract") { if (k != null && k.anyKey.wasPressedThisFrame && !k.leftCtrlKey.isPressed || g != null && g.buttonSouth.wasPressedThisFrame) BoothStart(); return; }
@@ -737,7 +740,8 @@ public sealed partial class Game : MonoBehaviour
                 if (k.spaceKey.wasPressedThisFrame) { if (Has("kill") && !InsideLinux) OpenBuilder("kill", null, null); else Act(); }
                 // Open the prompt on release, so the key that opens it never lands in it, and only for a press made in play
                 // (the Enter that submits a command closes the prompt on its press; its release must not reopen it).
-                if (Beginner && coachSee && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) && Time.frameCount > promptCloseFrame + 1) { CoachNext(); promptCloseFrame = Time.frameCount; } // Enter is Next while the card explains
+                if (Quest && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) && Time.frameCount > promptCloseFrame + 1) Act(); // Enter uses what's in front of you, like E
+                else if (Beginner && coachSee && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) && Time.frameCount > promptCloseFrame + 1) { CoachNext(); promptCloseFrame = Time.frameCount; } // Enter is Next while the card explains
                 else if ((!InsideLinux || Beginner) && (k.enterKey.wasPressedThisFrame || k.slashKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) && Time.frameCount > promptCloseFrame + 1) promptArmed = true;
                 if (promptArmed && (k.enterKey.wasReleasedThisFrame || k.slashKey.wasReleasedThisFrame || k.numpadEnterKey.wasReleasedThisFrame)) { promptArmed = false; FocusPrompt(); }
                 if (!InsideLinux && (k.qKey.wasPressedThisFrame || k.tabKey.wasPressedThisFrame)) OpenRing();
@@ -773,6 +777,10 @@ public sealed partial class Game : MonoBehaviour
             case "coachnext": CoachNext(); break;
             case "level": StartLevel(c.n); break;
             case "coachhint": CoachHint(); break;
+            case "qopen": { var qs = QSpots.FirstOrDefault(x => x.id == c.text); if (qs != null) QOpen(qs); break; }
+            case "qtype": QSubmit(c.text); break;
+            case "qgo": { var qs = QSpots.FirstOrDefault(x => x.id == c.text); if (qs != null) { hero = new Vector2(qs.at.x + .5f, -(qs.at.y + 1) - .9f); facing = 1; walkPath = null; PlaceHero(true); } break; }
+            case "qlearn": foreach (var qc in QCommands) SetFlag("q:learn:" + qc); RefreshThings(); break;
             case "lstep": SetValue("lstep", c.n.ToString()); coachSee = false; coachHint = 0; SaveGame(); break;
             case "walkto": testResult = WalkTo(c.x, c.y) ? "ok" : "nopath"; break;
             case "teleport": walkPath = null; walking = false; stepWalk = false; hero = new Vector2(c.x + .5f, -c.y - .9f); PlaceHero(true); break;
@@ -804,7 +812,7 @@ public sealed partial class Game : MonoBehaviour
     }
     string testResult = "";
 
-    [Serializable] class Pub { public int lvl, lstep, lights, mapped, notes; public bool vaultOpen; public string objective; public string coach, coachSaid; public string screen, map, zone, dialogTitle, dialogText, testResult, theme, version, goal, goalTitle, goalHow, promptText, goalMap, goalCmd, checkId, goalTag, goalUse, screenText, ringLine, ringTitle, ringSub; public bool sudo; public int x, y, mem, maxMem, mobsLeft, goalX, goalY; public bool booth, walking, motion, pad, ready, promptOpen, music, sfx, easy, marker, edgeArrow; public float seconds, boothT, panelScale; public List<string> learned, flags, console, mobs, labels, ring, overflow, checkOptions, cardText; public int sw, sh; }
+    [Serializable] class Pub { public int lvl, lstep, lights, mapped, notes, seals, learnedN, bossRound; public bool vaultOpen, gateOpen, bossBeaten; public string objective, qhud, talk; public string coach, coachSaid; public string screen, map, zone, dialogTitle, dialogText, testResult, theme, version, goal, goalTitle, goalHow, promptText, goalMap, goalCmd, checkId, goalTag, goalUse, screenText, ringLine, ringTitle, ringSub; public bool sudo; public int x, y, mem, maxMem, mobsLeft, goalX, goalY; public bool booth, walking, motion, pad, ready, promptOpen, music, sfx, easy, marker, edgeArrow; public float seconds, boothT, panelScale; public List<string> learned, flags, console, mobs, labels, ring, overflow, checkOptions, cardText; public int sw, sh; }
     Goal pubGoal;
     void Publish()
     {
@@ -816,7 +824,7 @@ public sealed partial class Game : MonoBehaviour
             learned = S.learned, flags = S.flags, seconds = S.seconds, boothT = boothT, testResult = testResult, dialogTitle = dialogTitleText, dialogText = dialogBodyText,
             console = consoleLines.Select(l => l.text).ToList(), mobs = mobs.Select(m => $"{m.kind}:{m.pid}:{TileOf(m.pos).x},{TileOf(m.pos).y}:{(m.hidden ? "hidden" : "seen")}:{m.ppid}:{(m.parent ? "parent" : "")}").ToList(),
             mobsLeft = mobs.Count, checkId = checkNow?.id ?? "", checkOptions = checkOrder, cardText = cardTexts, goalTag = guideBuilt ? goalTag.text : "", pad = padVisible, promptOpen = promptFocused, music = cfg.music, sfx = cfg.sfx, easy = Easy, goal = goalId, goalX = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.x : -1, goalY = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.y : -1, goalMap = pubGoal?.map ?? "", goalCmd = pubGoal?.cmd ?? "", goalUse = pubGoal?.use ?? "", screenText = screen is "play" or "ring" || screenWrap == null ? "" : string.Join("\n", screenWrap.Query<Label>().ToList().Select(l => l.text)), goalTitle = guideBuilt ? goalTitle.text : "", goalHow = guideBuilt ? goalHow.text : "", marker = guideBuilt && marker.activeSelf, edgeArrow = guideBuilt && edgeArrow.resolvedStyle.display == DisplayStyle.Flex, promptText = prompt != null ? prompt.value : "", panelScale = panelScale, ring = ringItems, ringLine = ringLine?.text ?? "", ringTitle = ringTitle?.text ?? "", ringSub = ringSub?.text ?? "", sudo = bSudo, overflow = lastOverflow, sw = Screen.width, sh = Screen.height,
-            labels = labelTexts, lvl = Beginner ? Lvl : 0, lstep = LvlStep, lights = LightsOn, mapped = PlacesMapped, notes = NotesRead, vaultOpen = VaultOpen, objective = coachObj != null ? coachObj.text : "", coach = coachBox == null ? "" : coachTag.text + "|" + coachTitle.text + "|" + coachLearn.text + "|" + coachNoteLbl.text + "|" + coachHintLbl.text, coachSaid = coachSee && coachSeeLbl != null ? coachSeeLbl.text : "",
+            labels = labelTexts, lvl = Beginner ? Lvl : 0, lstep = LvlStep, seals = SealsBroken, learnedN = LearnedCount, bossRound = GlitchRound, gateOpen = GateOpenQ, bossBeaten = GlitchBeaten, qhud = qHud != null ? qHud.text : "", talk = screen == "talk" && qAsk != null ? qTitle + "|" + qAsk.text + "|" + qNote.text + "|" + qOut.text : "", lights = LightsOn, mapped = PlacesMapped, notes = NotesRead, vaultOpen = VaultOpen, objective = coachObj != null ? coachObj.text : "", coach = coachBox == null ? "" : coachTag.text + "|" + coachTitle.text + "|" + coachLearn.text + "|" + coachNoteLbl.text + "|" + coachHintLbl.text, coachSaid = coachSee && coachSeeLbl != null ? coachSeeLbl.text : "",
         };
         Platform.Publish(JsonUtility.ToJson(p));
     }

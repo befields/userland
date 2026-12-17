@@ -494,6 +494,7 @@ public sealed partial class Game
     void BuildThing(Thing t)
     {
         if (t.vis) Destroy(t.vis.gameObject); t.vis = NewVis(t.go.transform); var v = t.vis; var P = Art.P;
+        if (BuildQThing(t, v)) return;
         switch (t.kind)
         {
             case "stone": case "log":

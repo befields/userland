@@ -165,7 +165,7 @@ public sealed partial class Game
     void UpdateGuide()
     {
         if (!guideBuilt) return;
-        if (Beginner) { goalBox.style.display = DisplayStyle.None; marker.SetActive(false); edgeArrow.style.display = DisplayStyle.None; goalId = "lvl" + Lvl + "." + LvlStep; CoachTick(); return; }
+        if (Beginner) { goalBox.style.display = DisplayStyle.None; marker.SetActive(false); edgeArrow.style.display = DisplayStyle.None; goalId = "lvl" + Lvl + "." + LvlStep; if (Quest) QTick(); else CoachTick(); return; }
         A1Tick();
         bool inPlay = screen is "play" or "dialog" or "ring";
         var g = CurrentGoal();
@@ -249,7 +249,7 @@ public sealed partial class Game
     // ---------- welcome and lessons ----------
     void Welcome()
     {
-        if (Beginner) { BWelcome(); return; }
+        if (Beginner) { if (Quest) QWelcome(); else BWelcome(); return; }
         if (InsideLinux)
         {
             DialogLines("Welcome to Userland", new[]
