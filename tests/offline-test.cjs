@@ -7,7 +7,7 @@ const { ok, cmd } = L;
 (async () => {
   const html = fs.readFileSync(L.FILE, 'utf8');
   ok(/Content-Security-Policy" content="default-src 'none'/.test(html), 'the file carries a default-src none CSP');
-  ok(!/https?:\/\/(?!docs\.redhat\.com|man7\.org)[a-z]/i.test(html.replace(/<script>[\s\S]*?<\/script>/g, '')), 'the page shell links nowhere');
+  ok(!/https?:\/\/(?!(?:docs\.redhat\.com|man7\.org)[/"'\s])[a-z]/i.test(html.replace(/<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>/gi, '')), 'the page shell links nowhere');
   ok(fs.statSync(L.FILE).size < 25 * 1024 * 1024, `the file stays under 25 MB (${(fs.statSync(L.FILE).size / 1048576).toFixed(1)} MB)`);
   const b = await L.launch(); const page = await L.open(b);
   await cmd(page, { cmd: 'new', n: 1 }); await new Promise((r) => setTimeout(r, 1500));
