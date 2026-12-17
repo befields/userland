@@ -46,6 +46,9 @@ public static class Content
         new Zone { map = "bazaar", path = "/usr/bin", title = "The market street", x0 = 0, y0 = 26, x1 = 29, y1 = 38 },
         new Zone { map = "bazaar", path = "/usr/share", title = "The east bank", x0 = 30, y0 = 16, x1 = 43, y1 = 48 },
         new Zone { map = "bazaar", path = "/usr/lib64", title = "The lair of orphaned libraries", x0 = 0, y0 = 0, x1 = 43, y1 = 15 },
+        new Zone { map = "library", path = "/usr/share/man", title = "The library of manuals", x0 = 0, y0 = 0, x1 = 29, y1 = 25 },
+        new Zone { map = "workshop", path = "/tmp", title = "The workshop", x0 = 0, y0 = 0, x1 = 33, y1 = 27 },
+        new Zone { map = "proc", path = "/proc", title = "The hall of processes", x0 = 0, y0 = 0, x1 = 29, y1 = 25 },
     };
 
     // Files: what `cat NAME` prints near the object. Key = map:marker-or-name.

@@ -8,6 +8,8 @@ using UnityEngine.Rendering;
 
 public sealed partial class Game
 {
+    // the new rooms borrow a look: the library and the hall of processes are vault stone, the workshop is bazaar wood
+    string Look => mapName is "library" or "proc" ? "vault" : mapName == "workshop" ? "bazaar" : mapName;
     public static Vector3 W3(Vector2 p, float h = 0) => new Vector3(p.x, h, p.y);
     static Vector2 TileCenter(Vector2Int t) => new Vector2(t.x + .5f, -t.y - .5f);
 
@@ -122,7 +124,7 @@ public sealed partial class Game
             char c = Cell(x, y);
             return Gates.IndexOf(c) >= 0 ? c : c;
         }
-        char edge = mapName == "vault" ? 'X' : '#';
+        char edge = Look == "vault" ? 'X' : '#';
         if (mapName == "overworld" && (x == 22 || x == 23)) return '~';
         if (mapName == "bazaar" && x >= 30 && x <= 32 && y > 15) return '~';
         return edge;
@@ -132,7 +134,7 @@ public sealed partial class Game
     {
         switch (c)
         {
-            case '#': return mapName == "vault" ? 1.5f : Hash(x, y, 1) < .14f && x >= -Near && y >= -Near && x < W + Near && y < H + Near ? 1.3f : 1f;
+            case '#': return Look == "vault" ? 1.5f : Hash(x, y, 1) < .14f && x >= -Near && y >= -Near && x < W + Near && y < H + Near ? 1.3f : 1f;
             case 'X': return 1.5f;
             case '~': case '=': case '&': return -.24f;
             case '^': case 'L': return -1.4f;
@@ -145,16 +147,16 @@ public sealed partial class Game
         var P = Art.P;
         switch (c)
         {
-            case '#': return mapName == "bazaar" ? Jit(Color.Lerp(C(P.rock), C(P.wood), .45f) * .8f, x, y) : Jit(C(P.rock), x, y, .06f);
+            case '#': return Look == "bazaar" ? Jit(Color.Lerp(C(P.rock), C(P.wood), .45f) * .8f, x, y) : Jit(C(P.rock), x, y, .06f);
             case 'X': return C(P.vWall);
             case '_': case 'l': return C(P.pitEdge);
             case '%': case '|': case '*': return Color.Lerp(C(P.path), C(P.stoneDark), .6f);
         }
-        if (Gates.IndexOf(c) >= 0) return mapName == "vault" ? C(P.pitEdge) : Color.Lerp(C(P.path), C(P.stoneDark), .6f);
+        if (Gates.IndexOf(c) >= 0) return Look == "vault" ? C(P.pitEdge) : Color.Lerp(C(P.path), C(P.stoneDark), .6f);
         return Color.Lerp(C(P.trunk), C(P.rockEdge), .25f); // earth under grass and paths
     }
 
-    Color RimColor() => mapName switch { "vault" => Hex(IsLight ? "#5d8fd1" : "#3fb8ff"), "bazaar" => Hex(IsLight ? "#d08a2a" : "#ffb347"), _ => Hex(IsLight ? "#4fae9a" : "#2ee6c8") };
+    Color RimColor() => Look switch { "vault" => Hex(IsLight ? "#5d8fd1" : "#3fb8ff"), "bazaar" => Hex(IsLight ? "#d08a2a" : "#ffb347"), _ => Hex(IsLight ? "#4fae9a" : "#2ee6c8") };
 
     public void BuildMap()
     {
@@ -175,7 +177,7 @@ public sealed partial class Game
         if (far > Near) // far border: one plain top, no decoration
         {
             float fh = c == '~' ? Height(c, x, y) : c == 'X' ? 1.5f : 1f;
-            var fc = c == 'X' ? C(P.vWallTop) : c == '~' ? C(P.water) : mapName == "bazaar" ? Color.Lerp(C(P.rockTop), C(P.chest), .3f) : C(P.rockTop);
+            var fc = c == 'X' ? C(P.vWallTop) : c == '~' ? C(P.water) : Look == "bazaar" ? Color.Lerp(C(P.rockTop), C(P.chest), .3f) : C(P.rockTop);
             m.Top(x, -y - 1, x + 1, -y, fh, Jit(fc, x, y, .07f), Ex(0, c == '~' ? .9f : .15f, c == '~' ? 1 : 0));
             if (c == '~') foreach (var (dx, ex0) in new[] { (-1, x), (1, x + 1) }) if (CharAt(x + dx, y) != '~') m.Side(new(ex0, 0, -y - 1), new(ex0, 0, -y), fh, 1f, dx < 0 ? Vector3.right : Vector3.left, C(P.rock), Ex(0, .12f));
             return;
@@ -183,18 +185,18 @@ public sealed partial class Game
         float h = Height(c, x, y);
         float x0 = x, x1 = x + 1, z0 = -y - 1, z1 = -y, cx = x + .5f, cz = -y - .5f;
         bool gate = Gates.IndexOf(c) >= 0;
-        char floorC = gate ? (mapName == "vault" ? '_' : mapName == "bazaar" ? '%' : ':') : c;
+        char floorC = gate ? (Look == "vault" ? '_' : Look == "bazaar" ? '%' : ':') : c;
         // the top
         switch (floorC)
         {
             case '#':
-                if (mapName == "vault") goto case 'X';
+                if (Look == "vault") goto case 'X';
                 {
-                    var top = mapName == "bazaar" ? Color.Lerp(C(P.rockTop), C(P.chest), .3f) : C(P.rockTop);
+                    var top = Look == "bazaar" ? Color.Lerp(C(P.rockTop), C(P.chest), .3f) : C(P.rockTop);
                     m.Top(x0, z0, x1, z1, h, Jit(top, x, y, .07f), Ex(0, .15f));
                     float r = Hash(x, y, 3);
-                    if (mapName == "overworld" && r < .34f) TreeAt(m, cx + (Hash(x, y, 17) - .5f) * .3f, cz + (Hash(x, y, 18) - .5f) * .3f, h, x, y, .8f + Hash(x, y, 19) * .45f);
-                    else if (mapName == "bazaar" && r < .3f) { m.Box(new(x0 + .2f, h, z0 + .25f), new(x1 - .2f, h + .5f, z1 - .25f), Jit(Color.Lerp(C(P.rockTop), C(P.chest), .3f), x, y, .1f, 9), Color.Lerp(C(P.rock), C(P.wood), .45f) * .75f, Ex(0, .1f)); if (!IsLight && Hash(x, y, 4) < .5f) m.Box(new(cx - .08f, h + .2f, z0 + .24f), new(cx + .08f, h + .36f, z0 + .25f), C(P.flowerA), C(P.flowerA), Ex(2.6f, .5f)); }
+                    if (Look == "overworld" && r < .34f) TreeAt(m, cx + (Hash(x, y, 17) - .5f) * .3f, cz + (Hash(x, y, 18) - .5f) * .3f, h, x, y, .8f + Hash(x, y, 19) * .45f);
+                    else if (Look == "bazaar" && r < .3f) { m.Box(new(x0 + .2f, h, z0 + .25f), new(x1 - .2f, h + .5f, z1 - .25f), Jit(Color.Lerp(C(P.rockTop), C(P.chest), .3f), x, y, .1f, 9), Color.Lerp(C(P.rock), C(P.wood), .45f) * .75f, Ex(0, .1f)); if (!IsLight && Hash(x, y, 4) < .5f) m.Box(new(cx - .08f, h + .2f, z0 + .24f), new(cx + .08f, h + .36f, z0 + .25f), C(P.flowerA), C(P.flowerA), Ex(2.6f, .5f)); }
                     else if (r < .5f) m.Box(new(cx - .2f, h, cz - .15f), new(cx + .15f, h + .12f, cz + .2f), Jit(C(P.rockTop), x, y, .1f, 9), C(P.rock), Ex(0, .1f));
                 }
                 break;
@@ -214,7 +216,7 @@ public sealed partial class Game
                 break;
             case '_':
                 {
-                    bool lair = mapName == "bazaar";
+                    bool lair = Look == "bazaar";
                     var line = lair ? Hex(IsLight ? "#7fae86" : "#1f6b45") : C(P.vLine);
                     m.Top(x0, z0, x1, z1, 0, line, Ex((lair ? .9f : .6f) * Gm, .4f));
                     var floor = lair ? Jit(Color.Lerp(C(P.vFloor), Hex("#1a2a22"), IsLight ? .2f : .6f), x, y, .05f) : Jit(C(P.vFloor), x, y, .04f);
@@ -263,7 +265,7 @@ public sealed partial class Game
         void Edge(int dx, int dy, Vector3 p0, Vector3 p1, Vector3 outward)
         {
             char nc = CharAt(x + dx, y + dy); float nh = Height(nc, x + dx, y + dy);
-            if (nh < h - .001f) m.Side(p0, p1, nh, h, outward, SideColor(floorC == '#' && mapName == "vault" ? 'X' : floorC, x, y) * (outward == Vector3.back ? 1f : .86f), Ex(0, .12f));
+            if (nh < h - .001f) m.Side(p0, p1, nh, h, outward, SideColor(floorC == '#' && Look == "vault" ? 'X' : floorC, x, y) * (outward == Vector3.back ? 1f : .86f), Ex(0, .12f));
             // a neon rim along the top of a cliff or wall where it meets the ground (Cluster Crossing's board edges)
             if ((floorC == '#' || floorC == 'X') && nh > -.05f && nh < h - .5f)
             {
@@ -283,7 +285,7 @@ public sealed partial class Game
                 m.Box(new(Mathf.Min(a.x, p0.x, b.x), 0, Mathf.Min(a.z, p0.z, b.z)), new(Mathf.Max(a.x, p1.x, b.x), .02f, Mathf.Max(a.z, p1.z, b.z)), C(P.metal), C(P.metal), Ex(1.2f * Gm, .5f));
             }
             // server lights on the vault's walls, facing the camera
-            if (floorC == 'X' || floorC == '#' && mapName == "vault")
+            if (floorC == 'X' || floorC == '#' && Look == "vault")
                 if (outward == Vector3.back && nh < h - .5f && inside | Hash(x, y, 70) < .5f)
                 {
                     float zf = p0.z - .02f;
@@ -650,13 +652,13 @@ public sealed partial class Game
     {
         foreach (var mo in motes) if (mo.t) Destroy(mo.t.gameObject); motes.Clear();
         if (IsLight) return;
-        var col = mapName switch { "vault" => Hex("#3fb8ff"), "bazaar" => Hex("#ffc266"), _ => Hex("#d8ff6b") };
+        var col = Look switch { "vault" => Hex("#3fb8ff"), "bazaar" => Hex("#ffc266"), _ => Hex("#d8ff6b") };
         var rnd = new System.Random(mapName.Length * 977 + W);
         for (int i = 0, tries = 0; i < 70 && tries < 4000; tries++)
         {
             int x = rnd.Next(W), y = rnd.Next(H); if (SolidCell(x, y)) continue;
             var go = new GameObject("mote"); var at = W3(TileCenter(new Vector2Int(x, y)), .5f + (float)rnd.NextDouble() * .9f);
-            Part(go.transform, mapName == "vault" ? Cube : Ball, Vector3.zero, Vector3.one * (mapName == "vault" ? .05f : .06f), Gl(col, 4f), default, false);
+            Part(go.transform, Look == "vault" ? Cube : Ball, Vector3.zero, Vector3.one * (Look == "vault" ? .05f : .06f), Gl(col, 4f), default, false);
             go.transform.position = at; motes.Add((go.transform, at, (float)rnd.NextDouble() * 6.28f)); i++;
         }
     }

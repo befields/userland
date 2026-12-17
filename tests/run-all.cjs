@@ -4,8 +4,8 @@ const { spawn } = require('child_process');
 const path = require('path');
 const T = (f, ...a) => [path.join(__dirname, f), ...a];
 // world, guide and bazaar played the old command-line regions, and area1 the lock plates, which the beginner levels wall off; they stay in the repo
-// for when an area brings that ground back, and run by name: node tests/run-all.cjs world
-const OLD = { world: T('world-test.cjs'), guide: T('guide-test.cjs'), bazaar: T('bazaar-test.cjs'), area1: T('area1-test.cjs') };
+// for when an area brings that ground back, and run by name: node tests/run-all.cjs world. areas plays areas 2 to 10 on its own (levels plays them after area 1).
+const OLD = { world: T('world-test.cjs'), guide: T('guide-test.cjs'), bazaar: T('bazaar-test.cjs'), area1: T('area1-test.cjs'), areas: T('areas-test.cjs') };
 const GROUPS = { levels: T('levels-test.cjs'), controls: T('controls-test.cjs'), gamepad: T('gamepad-test.cjs'), booth: T('booth-test.cjs'), ui: T('ui-test.cjs'), offline: T('offline-test.cjs'), 'sizes-dark': T('sizes-test.cjs', 'dark'), 'sizes-light': T('sizes-test.cjs', 'light') };
 const LIMIT = 10 * 60 * 1000;
 const want = process.argv.slice(2); const names = want.length ? want : Object.keys(GROUPS);

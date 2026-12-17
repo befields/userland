@@ -30,7 +30,7 @@ const { ok, cmd, type, until, closeDialogs } = L;
   await page.keyboard.type('whoami'); await page.keyboard.press('Enter'); s = await until(page, (x) => /\|you$|\nyou/.test(x.talk), 'whoami runs', 3000); ok(true, 'typing a command and Enter runs it, in the terminal');
   await L.click(page, 'Got it', { to: 'play' }); await cmd(page, { cmd: 'qopen', text: 'ghost' }); await new Promise((r) => setTimeout(r, 300));
   await page.keyboard.type('cat REA'); await page.keyboard.press('Tab'); await new Promise((r) => setTimeout(r, 300)); await page.keyboard.press('Enter');
-  s = await until(page, (x) => /This is a file called README/.test(x.talk), 'Tab completes', 3000); ok(true, 'Tab completes a file name (cat REA, Tab: cat README)');
+  s = await until(page, (x) => /Welcome to \/home\/you/.test(x.talk), 'Tab completes', 3000); ok(true, 'Tab completes a file name (cat REA, Tab: cat README)');
   await page.keyboard.press('ArrowUp'); await new Promise((r) => setTimeout(r, 300)); s = await L.state(page); ok(s.screen === 'talk', 'Up in the terminal does not walk');
   await page.keyboard.press('Escape'); s = await until(page, (x) => x.screen === 'play', 'Esc closes the terminal', 3000); await new Promise((r) => setTimeout(r, 300)); s = await L.state(page); ok(s.screen === 'play', 'Esc in the terminal goes back to walking (no menu)');
   await page.keyboard.press('Escape'); s = await until(page, (x) => x.screen === 'menu', 'Esc menu', 3000); ok(true, 'Esc while walking opens the menu');
@@ -40,7 +40,7 @@ const { ok, cmd, type, until, closeDialogs } = L;
   await new Promise((r) => setTimeout(r, 400)); s = await L.state(page); ok(s.screen === 'play', 'the Esc that closed the book does not open the menu');
   // a click on a file walks up to it and says what it is
   { const pos = await cmd(page, { cmd: 'screenpos', x: 34, y: 38 }); const [sx, sy] = pos.testResult.split(',').map(Number); await page.mouse.click(sx, sy);
-    s = await until(page, (x) => x.console.some((l) => /README is a file\. You'll learn to read files in area 2/.test(l)), 'tap a file', 8000); ok(true, 'clicking a file walks to it and says what it is'); }
+    s = await until(page, (x) => x.console.some((l) => /README is a file\. You'll learn to read files in area 3/.test(l)), 'tap a file', 8000); ok(true, 'clicking a file walks to it and says what it is'); }
   // touch pad
   s = await cmd(page, { cmd: 'pad', value: 'on' }); ok(s.pad, 'the on-screen pad can be turned on');
   // saves across reloads

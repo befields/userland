@@ -71,7 +71,7 @@ const esc = async (page) => { await page.keyboard.press('Escape'); await pause(3
   // the pop-up terminal's buttons
   await cmd(page, { cmd: 'qopen', text: 'ghost' }); await pause(300);
   s = await click(page, 'Command Book'); ok(/Empty so far/.test(s.screenText), 'terminal: Command Book shows what you have learned (nothing yet)');
-  await cmd(page, { cmd: 'qtype', text: 'help' }); s = await L.state(page); ok(/Commands in these levels/.test(s.talk), 'help lists the commands you can use');
+  await cmd(page, { cmd: 'qtype', text: 'help' }); s = await L.state(page); ok(/Commands in your Command Book: none yet/.test(s.talk), 'help lists the commands you can use (none yet)');
   await cmd(page, { cmd: 'qtype', text: 'whoami' }); await cmd(page, { cmd: 'qtype', text: 'clear' }); s = await click(page, 'Leave (Esc)', { to: 'play' });
   await cmd(page, { cmd: 'qopen', text: 'shrine-whoami' }); await pause(300); await cmd(page, { cmd: 'qtype', text: 'whoami' }); s = await click(page, 'Got it', { to: 'play' }); ok(s.screen === 'play' && s.learnedN === 1, 'shrine: Got it after learning');
 

@@ -21,15 +21,26 @@
 
 ## What it is
 
-**Learn Linux from your very first command.** For people who have never used a terminal. You walk freely around a 3D home folder; there is no terminal on screen. The game follows the order beginner courses teach commands (see [`docs/beginner-ladder.md`](docs/beginner-ladder.md)). Area 1 is ready; more areas are planned.
+**Learn Linux from your very first command.** For people who have never used a terminal. You walk freely around a 3D home folder; there is no terminal on screen. The game follows the order beginner courses teach commands (see [`docs/beginner-ladder.md`](docs/beginner-ladder.md)). Ten areas take you from `whoami` to services, each in the real folder where that part of Linux lives, and end at the owner's vault.
 
 **Area 1: home.** Glowing **shrines** each teach one command and add it to your **Command Book**: `whoami`, `pwd`, `ls` and `cd`. **Obstacles** around the house (a gatekeeper, a lost ghost, a sealed crate) don't tell you the command: they ask a question ("Who are you?", "Where are we?", "What's inside?"), and you answer with a command you learned somewhere else. Each answer breaks one of three **seals** on the garden gate; with all three broken, `cd garden` opens it. In the garden, **the Glitch** asks three questions in a row. Beat it and an area card sums up what you can now do, with the real commands' man pages.
 
 | Area | You learn | Commands |
 | --- | --- | --- |
-| 1. Home | Who and where you are, what's in a folder, moving between folders | `whoami`, `pwd`, `ls`, `cd` |
+| 1. Home (`/home/you`) | Who and where you are, what's in a folder, moving between folders | `whoami`, `pwd`, `ls`, `cd` |
+| 2. Hidden things (the garden) | Hidden names, going up, going home | `ls -a`, `cd ..`, `cd ~`, `clear` |
+| 3. The owner's notes (`~/.trash`) | Reading files: all at once, a page at a time, the first lines | `cat`, `less`, `head` |
+| 4. The library of manuals (`/usr/share/man`) | Looking things up instead of guessing | `man`, `--help` |
+| 5. The workshop (`/tmp`) | Making, copying, moving, renaming and deleting | `mkdir`, `touch`, `echo text > file`, `cp`, `mv`, `rm` |
+| 6. The marsh of logs (`/var/log`) | Searching, counting and sorting lines; pipes; wildcards | `grep`, `wc -l`, `sort`, `\|`, `*` |
+| 7. Who can use a file (`~/bin`) | Owners and permissions; running a script | `ls -l`, `chmod`, `./script` |
+| 8. Software (`/usr`) | Root, and installing and removing packages | `sudo`, `dnf search`, `dnf install`, `dnf remove` |
+| 9. Running programs (`/proc`) | Processes and PIDs; stopping one, politely and by force | `ps`, `top`, `kill`, `kill -9` |
+| 10. Services (`/etc/systemd/system`) | Background services, starting them at boot, their logs | `systemctl status`/`start`/`stop`/`enable`, `journalctl -u` |
 
-Adventure · Linux · about 10 minutes for area 1 · 1 player · keyboard (mouse, touch and gamepad for the rest).
+Every area works like area 1: shrines teach, obstacles ask, the seals open a gate (with a command), and a boss asks three questions in a row. The area card's button takes you to the next area; the Command Book (B) has a Go button too.
+
+Adventure · Linux · about 10 minutes an area, ten areas · 1 player · keyboard (mouse, touch and gamepad for the rest).
 
 ## What you'll learn
 
@@ -37,7 +48,7 @@ When you walk into a shrine or an obstacle, a box pops up with everything in it:
 
 Every command and claim is checked against its man page; see [`docs/facts.md`](docs/facts.md).
 
-The lock-plate area (who can use a file), the old Unit Vault and the Package Bazaar become later areas. Their code is still here, walled off.
+Each pop-up runs commands in the quest's own small Linux: real file names and folders, made-up files, processes, services and packages. What the game shortens or makes up is listed under "Game liberties" in [`docs/facts.md`](docs/facts.md). The old lock-plate area and the old command-line regions are still in the code, walled off.
 
 ## How to play
 
@@ -104,8 +115,9 @@ node tests/run-all.cjs levels ui # some groups
 
 | Group | Checks |
 | --- | --- |
-| `levels` | Area 1 the way a newcomer plays it, with real keys: the welcome, the goal line, walking, bumping into an obstacle before learning its command, wrong answers and a typo, Esc back to walking, each shrine teaching its command, the three seals, the gate (misspelt, then `cd garden`), the Glitch's three rounds, the area card and its man-page links, the Command Book, then Esc for the menu |
+| `levels` | Area 1 the way a newcomer plays it, with real keys: the welcome, the goal line, walking, bumping into an obstacle before learning its command, wrong answers and a typo, Esc back to walking, each shrine teaching its command, the three seals, the gate (misspelt, then `cd garden`), the Glitch's three rounds, the area card and its man-page links, the Command Book, Esc for the menu; then areas 2 to 10 in order (`areas-test.cjs`): the On-to button, every shrine, a wrong answer, every obstacle, the gate, the boss's three rounds and each area card |
 | `area1` (by name only) | The lock-plate area start to finish: the welcome, no command or typing buttons, README by keyboard, root's chest, door.sh (wrong locks say why; your run lock opens it, with `chmod u+x`), the incident with no steps, its clues, deploy.sh's cause and the group's run lock, the gate's row question, the end card and its question, the comeback question, the book; tap to use; everyone's run lock as a mistake that comes back |
+| `areas` (by name only) | Areas 2 to 10 on their own, from a fresh game (the `levels` group plays them too) |
 | `booth` | Attract screen, the booth route (area 1) to the end card and its question, initials and the top 10, idle reset, the staff PIN |
 | `ui` | Keys in the pop-up box (letters type and never trigger game keys, Enter runs, Tab completes, Up recalls, the arrows walk while it is closed, Esc goes back to walking then opens the menu, and the key that closes a screen never reaches the box), clicking a file, hint, book, menu, theme and motion that persist, reduced motion, saves across reloads |
 | `controls` | Every button on every screen clicked with the mouse (title, settings, menu, hint, book, the pad, a shrine's box and its buttons, the Command Book, the area card, save (through the end card) and start over, booth end, staff and PIN), Esc on every screen, and the music and sound effects measured at the speakers |

@@ -6,7 +6,7 @@ Markers (an object stands there): P start, R README, c cat, K kill chest, r runa
 n notes, F forkling, m chmod chest, b bridge.sh, O cron, q grep chest, l log stone, V vault hatch, s sign,
 M memory page, d door.sh, e deploy.sh, U the gardeners' gate, S systemctl chest, p port plate, J journalctl chest, f lamp.conf, w power lamp, H hungd, I impostor, E exit pad.
 Bazaar (rows shifted down by D=9 from the design doc) tiles: % cobbles, | market stall, * fog (until fogmaker is undone), & canal crossing (until ferry is installed),
-Q market gate (rpm -q), Z north gate (keyring). Bazaar markers: Y the clerk, c the lost crate, N dnf chest, W the hydra, o an orphan head."""
+Q market gate (rpm -q), Z north gate (keyring).\nThe quest's rooms: library (/usr/share/man), workshop (/tmp) and proc (/proc); digits 4-9 are the quest's area gates. Bazaar markers: Y the clerk, c the lost crate, N dnf chest, W the hydra, o an orphan head."""
 import os, sys
 OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'game', 'Assets', 'Resources', 'Maps')
 
@@ -59,6 +59,7 @@ for (x, y) in [(4, 22), (8, 24), (13, 23), (17, 22), (3, 28), (10, 26), (18, 27)
 for (x, y, ch) in [(46, 37, 'd'), (31, 40, 'e'), (30, 38, 's'), (33, 40, 's'), (39, 34, 's'), (36, 33, 'U'), (37, 33, 'U'), (38, 33, 'U')]: o.put(x, y, ch)
 # The beginner levels: plants.txt in the garden and secret.txt in the hidden .cache
 for (x, y, ch) in [(45, 28, 's'), (52, 37, 's')]: o.put(x, y, ch)
+o.rect(10, 20, 12, 20, '6')                      # the quest's marsh gate (area 6)
 o.save('overworld')
 
 # ---------- The Unit Vault: 40 x 40 ----------
@@ -98,4 +99,16 @@ for (x, y, ch) in [(21, 36, 'P'), (18, 33, 's'), (25, 33, 'Y'), (19, 31, 's'), (
                    (37, 19, 's'), (34, 10, 's')]: z.put(x, y + D, ch)
 for (x, y, ch) in [(39, 13, 's'), (27, 15, 'W'), (14, 9, 'o'), (20, 10, 'o'), (26, 9, 'o')]: z.put(x, y, ch)   # the lair, in map rows
 z.save('bazaar')
+# ---------- The quest's own rooms (areas 4, 5 and 9): a hall to the south, a gate, the boss's room to the north ----------
+# Digits are gates that open for that area's gate command (4 the library door, 5 the workshop door, 9 the process gate).
+def room(name, w, h, wall, floor, gate, blocks):
+    r = Map(w, h, wall)
+    r.rect(6, 2, w - 7, 8, floor)                 # the boss's room
+    r.rect(14, 9, 15, 9, gate) if w == 30 else r.rect(16, 9, 17, 9, gate)
+    r.rect(3, 10, w - 4, h - 3, floor)            # the hall
+    for (x0, y0, x1, y1, ch) in blocks: r.rect(x0, y0, x1, y1, ch)
+    r.save(name)
+room('library', 30, 26, 'X', '_', '4', [(5, 13, 11, 13, 'X'), (18, 13, 24, 13, 'X'), (5, 18, 11, 18, 'X'), (18, 18, 24, 18, 'X')])           # /usr/share/man: shelves
+room('workshop', 34, 28, '#', '%', '5', [(6, 14, 8, 14, '|'), (25, 14, 27, 14, '|'), (6, 20, 8, 20, '|'), (25, 20, 27, 20, '|')])          # /tmp: benches
+room('proc', 30, 26, 'X', '_', '9', [(8, 13, 8, 13, 'X'), (21, 13, 21, 13, 'X'), (8, 19, 8, 19, 'X'), (21, 19, 21, 19, 'X'), (11, 5, 11, 5, 'X'), (19, 5, 19, 5, 'X')])  # /proc: pillars
 print('maps written')

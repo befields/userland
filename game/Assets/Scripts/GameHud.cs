@@ -232,7 +232,7 @@ public sealed partial class Game
             Place(W3(TileCenter(t.t), t.kind == "hydra" ? 1.9f : t.kind is "plate" or "hatch" ? .55f : 1.2f), text, t == near ? "use" : t.lit ? "lit" : "");
         }
         if (mapName == "vault" && bossGo && Vector2.Distance(bossPos, hero) < 12) Place(W3(bossPos + new Vector2(0, 1.1f), 3.0f), "hungd.service · " + UnitState("hungd.service"), Flag("boss") ? "" : "pid");
-        if (mapName == "vault") foreach (var (ch, unit, x, y) in new[] { ('A', "hall.service", 20, 32), ('C', "bridge.service", 30, 18), ('D', "lamp.service", 20, 13) })
+        if (mapName == "vault" && !Quest) foreach (var (ch, unit, x, y) in new[] { ('A', "hall.service", 20, 32), ('C', "bridge.service", 30, 18), ('D', "lamp.service", 20, 13) })
                 if (Vector2.Distance(new Vector2(x, -y), hero) < 3.2f) Place(W3(new Vector2(x, -y - .5f), 1.5f), unit + " · " + UnitState(unit), "");
         if (mapName == "vault" && Flag("inc1") && Vector2.Distance(new Vector2(10, -2), hero) < 8) Place(W3(new Vector2(10.5f, -2.5f), 1.2f), "exit.service · " + UnitState("exit.service"), Flag("inc1-fixed") ? "" : "pid");
         if (mapName == "bazaar" && Flag("inc2") && Vector2.Distance(new Vector2(8, -31), hero) < 8) Place(W3(new Vector2(8.5f, -31.5f), 1.6f), "lantern.service · " + UnitState("lantern.service"), Flag("inc2-fixed") ? "" : "pid");

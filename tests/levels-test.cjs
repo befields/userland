@@ -1,6 +1,7 @@
 // Area 1 as a free-roaming quest, played with real keys: walk with the arrows, walk into a shrine to learn a command,
 // walk into something in your way and answer its question in the pop-up terminal, break the three seals, open the
-// garden gate with cd, beat the Glitch. Nothing on screen asks you to type outside the pop-up terminal.
+// garden gate with cd, beat the Glitch. Nothing on screen asks you to type outside the pop-up terminal. Then areas 2 to 10
+// (areas-test.cjs).
 const L = require('./lib.cjs');
 const { ok, cmd, click, until } = L;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -66,11 +67,15 @@ const talk = (s) => { const [title, ask, note, out] = (s.talk || '').split('|');
   ok(s.screenText.includes('https://man7.org/linux/man-pages/man1/pwd.1.html'), 'the card links the real man pages');
   if (s.checkId) await cmd(page, { cmd: 'answer', n: 0 });
   await page.mouse.move(640, 400); for (let i = 0; i < 6; i++) { await page.mouse.wheel({ deltaY: 600 }); await pause(250); }
-  s = await click(page, 'Keep exploring', { to: 'play' }); ok(s.screen === 'play' && /CLEAR/.test(s.qhud), 'keep exploring: area 1 clear');
+  s = await click(page, 'Keep exploring', { to: 'play' }); ok(s.screen === 'play' && /^AREA 2/.test(s.qhud) && s.flags.includes('area-done:1'), `keep exploring: area 1 is done and the goal line moves on to area 2 (${s.qhud})`);
 
   // the book, Esc
   await page.keyboard.press('KeyB'); s = await until(page, (q) => q.screen === 'book', 'book', 3000); ok(/Command Book/.test(s.screenText) && ['whoami', 'pwd', 'ls', 'cd'].every((c) => s.screenText.includes(c)), 'B opens the Command Book with the four commands');
   await page.keyboard.press('Escape'); await until(page, (q) => q.screen === 'play', 'book closes'); await pause(300);
   await page.keyboard.press('Escape'); await pause(400); s = await cmd(page, { cmd: 'noop' }); ok(s.screen === 'menu', 'Esc while walking opens the menu');
+  await page.keyboard.press('Escape'); await until(page, (q) => q.screen === 'play', 'back to the game', 3000);
+
+  // areas 2 to 10, in order, on the same game
+  await require('./areas-test.cjs').play(page);
   L.clean(page, 'levels'); await b.close(); L.done();
 })().catch((e) => { console.error(e.message); process.exit(1); });
