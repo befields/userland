@@ -21,7 +21,7 @@ node tools/build.mjs --linux    # also the native Linux build in build/linux/
 ## Test
 
 ```bash
-node tests/run-all.cjs           # every group (8), one at a time
+node tests/run-all.cjs           # every group (9), one at a time
 node tests/run-all.cjs levels ui # some groups
 ```
 
@@ -32,6 +32,7 @@ node tests/run-all.cjs levels ui # some groups
 | `areas` (by name only) | Areas 2 to 10 on their own, from a fresh game (the `levels` group plays them too) |
 | `legibility` (by name only) | The legibility sweep on its own (the `ui` group runs it too) |
 | `booth` | Attract screen, the booth route (area 1) to the end card and its question, initials and the top 10, idle reset, the staff PIN |
+| `demo` | Attract mode: `?demo=1` starts a real new game within seconds (the hero walks, learns pwd at its shrine and answers the ghost) with the DEMO label, `label=0` hides it, a key or a click goes back to the title without starting a game, nothing is saved, it is silent with sound on, 20 s idle on the title starts it, Pause motion keeps it from starting by itself |
 | `ui` | Keys in the pop-up box (letters type and never trigger game keys, Enter runs, Tab completes, Up recalls, the arrows walk while it is closed, Esc goes back to walking then opens the menu, and the key that closes a screen never reaches the box), clicking a file, hint, book, menu, theme and motion that persist, reduced motion, saves across reloads; then every screen of every area (talk box, pager, gates, bosses, all ten area cards with answered questions, menus, settings, pad, booth) in dark and light, on a desktop and a phone, checked for text contrast (WCAG 4.5:1, 3:1 for large text, over a dark and a light world where a label has no backing), text cut off or faded, and labels that cover each other, plus every world label of every area on a phone (`legibility-test.cjs`) |
 | `controls` | Every button on every screen clicked with the mouse (title, settings, menu, hint, book, the pad, a shrine's box and its buttons, the Command Book, the area card, save (through the end card) and start over, booth end, staff and PIN), Esc on every screen, and the music and sound effects measured at the speakers |
 | `gamepad` | Stick, d-pad, A, B, Start on a standard gamepad; A opens a shrine's box, typing a command, B and Esc |

@@ -67,7 +67,7 @@ jobs:
       fail-fast: false
       matrix:
         # Every group tests/run-all.cjs knows, one job each, all against the committed userland.html.
-        group: [levels, controls, gamepad, booth, ui, offline, sizes-dark, sizes-light]
+        group: [levels, controls, gamepad, booth, demo, ui, offline, sizes-dark, sizes-light]
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

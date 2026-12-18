@@ -5,6 +5,8 @@ using UnityEngine;
 
 public static class Platform
 {
+    /// <summary>On while the attract demo plays (and on a ?demo=1 page): nothing is written.</summary>
+    public static bool Locked;
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")] static extern IntPtr UL_StoreGet(string k);
     [DllImport("__Internal")] static extern void UL_StoreSet(string k, string v);
@@ -20,8 +22,8 @@ public static class Platform
     [DllImport("__Internal")] static extern void UL_Free(IntPtr p);
     static string Take(IntPtr p) { if (p == IntPtr.Zero) return null; var s = Marshal.PtrToStringUTF8(p); UL_Free(p); return s; }
     public static string Get(string k) => Take(UL_StoreGet(k));
-    public static void Set(string k, string v) => UL_StoreSet(k, v);
-    public static void Del(string k) => UL_StoreDel(k);
+    public static void Set(string k, string v) { if (!Locked) UL_StoreSet(k, v); }
+    public static void Del(string k) { if (!Locked) UL_StoreDel(k); }
     public static string Query => Take(UL_Query()) ?? "";
     public static float Dpr => Mathf.Max(1f, UL_Dpr());
     public static Vector2 CssSize => new Vector2(UL_CssW(), UL_CssH());
@@ -32,8 +34,8 @@ public static class Platform
     public const bool Web = true;
 #else
     public static string Get(string k) => PlayerPrefs.HasKey(k) ? PlayerPrefs.GetString(k) : null;
-    public static void Set(string k, string v) { PlayerPrefs.SetString(k, v); PlayerPrefs.Save(); }
-    public static void Del(string k) { PlayerPrefs.DeleteKey(k); PlayerPrefs.Save(); }
+    public static void Set(string k, string v) { if (Locked) return; PlayerPrefs.SetString(k, v); PlayerPrefs.Save(); }
+    public static void Del(string k) { if (Locked) return; PlayerPrefs.DeleteKey(k); PlayerPrefs.Save(); }
     public static string Query
     {
         get

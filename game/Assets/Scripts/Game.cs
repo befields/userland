@@ -70,7 +70,7 @@ public sealed partial class Game : MonoBehaviour
         Setup3D();
         heroT = new GameObject("Hero").transform;
         synth = gameObject.AddComponent<Synth>(); synth.Build(); synth.musicOn = cfg.music; synth.sfxOn = cfg.sfx;
-        BuildHud();
+        BuildHud(); InitDemo();
         LoadMap("overworld"); hero = spawn; PlaceHero();
         if (booth) ShowBoothAttract(); else ShowTitle();
         Platform.Theme(cfg.theme == "light");
@@ -305,8 +305,9 @@ public sealed partial class Game : MonoBehaviour
         animT += dt * Mathf.Max(Motion, 0.0001f);
         if (Motion > 0 && animT > .45f) { animT = 0; animFrame ^= 1; }
         AnimateWorld(dt); BWorldTick(dt);
-        HandleGlobalKeys();
-        if (screen == "play") { HandleWorldPointer(); Tick(dt); FacePending(); S.seconds += dt; }
+        bool demoHasInput = DemoTick();
+        if (!demoHasInput) HandleGlobalKeys();
+        if (screen == "play") { if (!demoHasInput) HandleWorldPointer(); Tick(dt); FacePending(); S.seconds += dt; }
         if (booth) BoothTick(dt);
         UpdateCamera(dt);
         UpdateHud(dt);
@@ -815,6 +816,7 @@ public sealed partial class Game : MonoBehaviour
             case "screen": ShowNamed(c.value); break;
             case "boothstart": BoothStart(); break;
             case "idle": idleT += c.f; break;
+            case "demoidle": titleQuiet += c.f; break;
             case "qr": { var m = Qr.Encode(c.text); var sb = new System.Text.StringBuilder(); int n = m.GetLength(0); for (int r = 0; r < n; r++) { for (int q = 0; q < n; q++) sb.Append(m[r, q] ? '1' : '0'); sb.Append('/'); } testResult = sb.ToString(); break; }
             case "key": TestKey(c.value); break;
             case "initials": SubmitInitials(c.value); break;
@@ -831,7 +833,7 @@ public sealed partial class Game : MonoBehaviour
     }
     string testResult = "";
 
-    [Serializable] class Pub { public int lvl, lstep, lights, mapped, notes, seals, learnedN, bossRound, area, aseals, alearned, around; public bool apaging, agate, aboss; public bool vaultOpen, gateOpen, bossBeaten; public string objective, qhud, talk; public string coach, coachSaid; public string screen, map, zone, dialogTitle, dialogText, testResult, theme, version, goal, goalTitle, goalHow, promptText, goalMap, goalCmd, checkId, goalTag, goalUse, screenText, ringLine, ringTitle, ringSub; public bool sudo; public int x, y, mem, maxMem, mobsLeft, goalX, goalY; public bool booth, walking, motion, pad, ready, promptOpen, music, sfx, easy, marker, edgeArrow; public float seconds, boothT, panelScale; public List<string> learned, flags, console, mobs, labels, ring, overflow, checkOptions, cardText; public int sw, sh; }
+    [Serializable] class Pub { public int lvl, lstep, lights, mapped, notes, seals, learnedN, bossRound, area, aseals, alearned, around; public bool apaging, agate, aboss; public bool vaultOpen, gateOpen, bossBeaten; public string objective, qhud, talk; public string coach, coachSaid; public string screen, map, zone, dialogTitle, dialogText, testResult, theme, version, goal, goalTitle, goalHow, promptText, goalMap, goalCmd, checkId, goalTag, goalUse, screenText, ringLine, ringTitle, ringSub; public bool sudo; public int x, y, mem, maxMem, mobsLeft, goalX, goalY; public bool demo, demoLoop, demoLabel, locked; public bool booth, walking, motion, pad, ready, promptOpen, music, sfx, easy, marker, edgeArrow; public float seconds, boothT, panelScale; public List<string> learned, flags, console, mobs, labels, ring, overflow, checkOptions, cardText; public int sw, sh; }
     Goal pubGoal;
     void Publish()
     {
@@ -839,7 +841,7 @@ public sealed partial class Game : MonoBehaviour
         var t = TileOf(hero + new Vector2(0, .2f));
         var p = new Pub
         {
-            ready = true, version = Content.Version, screen = screen, map = mapName, zone = Pwd, x = t.x, y = t.y, mem = S.mem, maxMem = S.maxMem, booth = booth, walking = walking, motion = cfg.motion, theme = cfg.theme,
+            ready = true, demo = demo, demoLoop = demoLoop, demoLabel = demo && demoLabelOn && !demoWrap.ClassListContains("hidden"), locked = Platform.Locked, version = Content.Version, screen = screen, map = mapName, zone = Pwd, x = t.x, y = t.y, mem = S.mem, maxMem = S.maxMem, booth = booth, walking = walking, motion = cfg.motion, theme = cfg.theme,
             learned = S.learned, flags = S.flags, seconds = S.seconds, boothT = boothT, testResult = testResult, dialogTitle = dialogTitleText, dialogText = dialogBodyText,
             console = consoleLines.Select(l => l.text).ToList(), mobs = mobs.Select(m => $"{m.kind}:{m.pid}:{TileOf(m.pos).x},{TileOf(m.pos).y}:{(m.hidden ? "hidden" : "seen")}:{m.ppid}:{(m.parent ? "parent" : "")}").ToList(),
             mobsLeft = mobs.Count, checkId = checkNow?.id ?? "", checkOptions = checkOrder, cardText = cardTexts, goalTag = guideBuilt ? goalTag.text : "", pad = padVisible, promptOpen = promptFocused, music = cfg.music, sfx = cfg.sfx, easy = Easy, goal = goalId, goalX = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.x : -1, goalY = pubGoal != null && pubGoal.hasTarget ? pubGoal.target.y : -1, goalMap = pubGoal?.map ?? "", goalCmd = pubGoal?.cmd ?? "", goalUse = pubGoal?.use ?? "", screenText = screen is "play" or "ring" || screenWrap == null ? "" : string.Join("\n", screenWrap.Query<Label>().ToList().Select(l => l.text)), goalTitle = guideBuilt ? goalTitle.text : "", goalHow = guideBuilt ? goalHow.text : "", marker = guideBuilt && marker.activeSelf, edgeArrow = guideBuilt && edgeArrow.resolvedStyle.display == DisplayStyle.Flex, promptText = prompt != null ? prompt.value : "", panelScale = panelScale, ring = ringItems, ringLine = ringLine?.text ?? "", ringTitle = ringTitle?.text ?? "", ringSub = ringSub?.text ?? "", sudo = bSudo, overflow = lastOverflow, sw = Screen.width, sh = Screen.height,

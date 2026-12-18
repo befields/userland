@@ -413,7 +413,7 @@ public sealed partial class Game
 
     public void ShowTitle()
     {
-        ResetOverlays(); screen = "title"; var c = Card("title");
+        ResetOverlays(); screen = "title"; titleQuiet = 0; var c = Card("title");
         Lbl("Userland", "h1", c);
         Lbl(Content.LearnTitle[0], "p learn", c); Lbl((InsideLinux ? "An adventure inside a Linux system. " : "An adventure inside a Linux system, where real commands are your tools. ") + Content.LearnTitle[1], "small", c);
         Lbl("Save slots", "h3", c);

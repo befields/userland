@@ -48,6 +48,10 @@ Each pop-up runs commands in the quest's own small Linux: real file names and fo
 
 Three save slots.
 
+## Demo (attract mode)
+
+Leave the title screen alone for 20 seconds and the game plays itself for about 40 seconds: a new game where the hero learns `pwd` at its shrine, answers the lost ghost with it, learns `whoami` and answers the gatekeeper, typing each command in the pop-up box. Then the title comes back. Any key, click, tap or gamepad button ends it at once, and that press does nothing else. The demo saves nothing and is silent. With Pause motion on (M, or reduced motion in your system) it never starts by itself. `userland.html?demo=1` starts it after 2 seconds and loops it until the first input; add `&label=0` to hide the DEMO label. Booth mode keeps its own attract screen.
+
 ## Booth mode
 
 `userland.html?booth` (or the **Userland Booth** launcher) runs a 3-minute route for events: an attract screen, then area 1, then an end card with one question about what you played, a short recap and today's top 10. It goes back to the attract screen after a minute without input and saves no games. **Ctrl+Alt+S** opens the staff menu (reset the board, set a 4-digit PIN, leave booth mode).
