@@ -282,3 +282,8 @@ Button.lock:hover, Button.lock:focus { background-color: rgba(80, 200, 230, 0.45
 .slotrow { flex-wrap: wrap; }
 .slotrow > Label { flex-shrink: 1; flex-basis: 160px; flex-grow: 1; white-space: normal; }
 .slotbtns { flex-shrink: 0; margin-left: auto; }
+
+/* attract (demo) mode label: the panel and gold of the HUD, so it reads in dark and light */
+.demowrap { position: absolute; left: 0; right: 0; bottom: 24%; align-items: center; }
+.demotag { background-color: var(--panel); color: var(--gold); border-radius: 18px; border-width: 1px; border-color: var(--line); padding: 6px 18px; font-size: 17px; letter-spacing: 2px; -unity-font-definition: resource("Fonts/RedHatMono-Bold"); -unity-text-align: middle-center; }
+.short .demowrap { bottom: 30%; }
