@@ -41,6 +41,8 @@ Every command and claim is checked against its man page ([`docs/facts.md`](docs/
 
 **Goal:** in each area, learn the commands at the shrines, answer the obstacles to break the gate's seals, then beat the boss's three questions. Three save slots; `userland.html?booth` runs a 3-minute route for events. The ten areas, every control and booth mode: [`docs/how-to-play.md`](docs/how-to-play.md).
 
+**Demo:** leave the title alone for 20 seconds and the game plays itself for about 39 seconds: a scripted player walks to the pwd shrine, the ghost, the whoami shrine and the guard, and types each answer, then the title comes back. Any key, click, tap, gamepad button or stick move ends it (that input does nothing else). It saves nothing, makes no sound, and never starts by itself with Motion off. `userland.html?demo=1` starts it after 2 seconds and loops it; `&label=0` hides the DEMO label.
+
 ## Screenshots
 
 <table>
