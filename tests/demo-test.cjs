@@ -16,7 +16,9 @@ const STORE = { 'userland-example': 'kept' };
     const page = await L.open(b, { w: 1280, h: 720, query: '?test&demo=1', store: STORE });
     const before = await dump(page);
     let s = await state(page);
-    ok(s.screen === 'title' && !s.motion, 'demo=1 shows the title first (with Pause motion on)');
+    // the demo starts only from the title, 2 s after it shows; on a slow runner those 2 s can pass while open()
+    // measures the frame rate, so the demo may already be playing here
+    ok(!s.motion && (s.screen === 'title' || (s.demo && s.demoLoop)), `demo=1 starts from the title with Pause motion on (${s.demo ? 'already playing' : s.screen})`);
     s = await until(page, (q) => q.demo, 'the demo to start', 30000);
     ok(s.demo && s.demoLoop && s.screen !== 'title', `gameplay starts within a few seconds (${s.screen}, looping)`);
     ok(s.demoLabel, 'the DEMO label shows');
