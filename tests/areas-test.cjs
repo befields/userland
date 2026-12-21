@@ -49,6 +49,12 @@ async function play(page) {
       await close();
     }
     s = await cmd(page, { cmd: 'noop' }); ok(s.alearned === shrines.length, `area ${n}: all ${shrines.length} commands learned`);
+    if (n === 5) {
+      // deleting a file a task still needs doesn't strand the task: the file comes back when you try it again
+      s = await open('sorter'); s = await say('rm draft.txt'); await close();
+      s = await open('sorter'); s = await say('ls'); ok(/draft\.txt/.test(talk(s).out), `area ${n}: draft.txt is back after rm draft.txt (${talk(s).out.replace(/\n/g, ' ').slice(0, 90)})`);
+      await close();
+    }
     for (const [id, ...lines] of obs) {
       s = await open(id); for (const l of lines) s = await say(l);
       ok(/seal/.test(talk(s).note) && s.screen === 'talk', `area ${n}: the ${id} takes ${lines[lines.length - 1]} (${talk(s).note.slice(0, 70)})`);
@@ -61,7 +67,10 @@ async function play(page) {
     s = await say('whoami'); ok(s.around === 0 && /laughs/.test(talk(s).note), `area ${n}: a wrong answer, no hit`);
     for (const l of boss) s = await say(l);
     ok(s.aboss, `area ${n}: three hits break the boss`);
-    await click(page, 'Continue'); s = await until(page, (q) => q.screen === 'done', `area ${n} card`, 4000);
+    if (n === 3) { // leaving with Esc instead of Continue still shows the card and opens the next area
+      await cmd(page, { cmd: 'qclose' }); s = await until(page, (q) => q.screen === 'done', `area ${n} card after Esc`, 4000);
+      ok(s.flags.includes('area-done:3'), `area ${n}: Esc after the boss still marks the area done`);
+    } else { await click(page, 'Continue'); s = await until(page, (q) => q.screen === 'done', `area ${n} card`, 4000); }
     ok(card.test(s.screenText) && /(^|\s)https:\/\/man7\.org\/linux\/man-pages\/man\d\/[\w.-]+\.html/.test(s.screenText), `area ${n}: the card says what you can do now and links the real pages`);
     if (s.checkId) { await cmd(page, { cmd: 'answer', n: 0 }); await pause(300); }
     await page.mouse.move(640, 400); for (let i = 0; i < 6; i++) { await page.mouse.wheel({ deltaY: 600 }); await pause(200); } // the buttons are at the bottom of a long card

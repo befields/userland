@@ -19,5 +19,8 @@ function unityRun(method) {
   if (r.status !== 0 || errs.length) { console.error(errs.join('\n')); process.exit(1); }
 }
 const linuxOnly = process.argv.includes('--linux-only');
-if (!linuxOnly) { unityRun('Web'); spawnSync(process.execPath, [join(root, 'tools/pack-web.mjs')], { stdio: 'inherit' }); }
+if (!linuxOnly) {
+  unityRun('Web'); spawnSync(process.execPath, [join(root, 'tools/pack-web.mjs')], { stdio: 'inherit' });
+  spawnSync(process.execPath, [join(root, 'tools/game-hash.mjs'), '--write'], { stdio: 'inherit' }); // CI checks the build is from these sources
+}
 if (linuxOnly || process.argv.includes('--linux')) unityRun('Linux');

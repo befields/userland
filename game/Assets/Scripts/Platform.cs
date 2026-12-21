@@ -9,7 +9,7 @@ public static class Platform
     public static bool Locked;
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")] static extern IntPtr UL_StoreGet(string k);
-    [DllImport("__Internal")] static extern void UL_StoreSet(string k, string v);
+    [DllImport("__Internal")] static extern int UL_StoreSet(string k, string v);
     [DllImport("__Internal")] static extern void UL_StoreDel(string k);
     [DllImport("__Internal")] static extern IntPtr UL_Query();
     [DllImport("__Internal")] static extern float UL_Dpr();
@@ -19,10 +19,12 @@ public static class Platform
     [DllImport("__Internal")] static extern int UL_HasTouch();
     [DllImport("__Internal")] static extern void UL_Publish(string s);
     [DllImport("__Internal")] static extern void UL_SetTheme(int light);
+    [DllImport("__Internal")] static extern int UL_Webdriver();
     [DllImport("__Internal")] static extern void UL_Free(IntPtr p);
     static string Take(IntPtr p) { if (p == IntPtr.Zero) return null; var s = Marshal.PtrToStringUTF8(p); UL_Free(p); return s; }
     public static string Get(string k) => Take(UL_StoreGet(k));
-    public static void Set(string k, string v) { if (!Locked) UL_StoreSet(k, v); }
+    /// <summary>False when the browser refused the write (storage full, blocked or private mode).</summary>
+    public static bool Set(string k, string v) => Locked || UL_StoreSet(k, v) == 1;
     public static void Del(string k) { if (!Locked) UL_StoreDel(k); }
     public static string Query => Take(UL_Query()) ?? "";
     public static float Dpr => Mathf.Max(1f, UL_Dpr());
@@ -31,10 +33,12 @@ public static class Platform
     public static bool HasTouch => UL_HasTouch() == 1;
     public static void Publish(string json) => UL_Publish(json);
     public static void Theme(bool light) => UL_SetTheme(light ? 1 : 0);
+    /// <summary>True only in a browser driven by test automation (navigator.webdriver), so ?test does nothing for players.</summary>
+    public static bool Automated => UL_Webdriver() == 1;
     public const bool Web = true;
 #else
     public static string Get(string k) => PlayerPrefs.HasKey(k) ? PlayerPrefs.GetString(k) : null;
-    public static void Set(string k, string v) { if (Locked) return; PlayerPrefs.SetString(k, v); PlayerPrefs.Save(); }
+    public static bool Set(string k, string v) { if (Locked) return true; try { PlayerPrefs.SetString(k, v); PlayerPrefs.Save(); return true; } catch (Exception) { return false; } }
     public static void Del(string k) { if (Locked) return; PlayerPrefs.DeleteKey(k); PlayerPrefs.Save(); }
     public static string Query
     {
@@ -51,6 +55,7 @@ public static class Platform
     public static bool HasTouch => UnityEngine.InputSystem.Touchscreen.current != null;
     public static void Publish(string json) { }
     public static void Theme(bool light) { }
+    public static bool Automated => Application.isBatchMode;
     public const bool Web = false;
 #endif
 }
