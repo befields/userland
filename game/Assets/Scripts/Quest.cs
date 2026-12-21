@@ -117,11 +117,19 @@ public partial class Game
     public bool QPaging => qPager != null;
     List<string> qCap; // the old shell's capture hook (unused by the quest's own shell)
 
+    void QRestoreNeeded(QSpot s)
+    {
+        if (s.kind == "qfile") return;
+        var back = QRestoreFor(s.kind == "shrine" ? s.practice : s.kind is "glitch" or "boss" ? QRoundNow(s).answer : s.answer);
+        if (back.Count > 0) { Toast("A fresh copy of " + string.Join(" and ", back) + " is back for this task."); SaveGame(); }
+    }
+
     void QOpen(QSpot s)
     {
         QEnsureShell();
         qNow = s; qWrong = 0; qDone = false; qPager = null; qPagerThen = null; qTravelOnClose = null;
         qCwd = Content.Zones.FirstOrDefault(z => InZone(s.at, z))?.path ?? Pwd; // you answer in the folder where the thing stands
+        QRestoreNeeded(s);
         var c = Card("talk", false); c.AddToClassList("talkcard");
         Lbl(s.kind is "shrine" or "qfile" ? s.name : Up1(s.name), "h2", c);
         qAsk = Lbl("", "p talkask", c);
@@ -227,6 +235,7 @@ public partial class Game
     {
         var s = qNow; if (s == null || qDone || screen != "talk" || qPager != null) return;
         var line = Norm(raw); if (line == "") return;
+        QRestoreNeeded(s);
         history.Remove(line); history.Add(line); histPos = history.Count;
         synth.Play("blip");
         QRun(line); qOutNow = new List<string>(qLines);
@@ -350,7 +359,11 @@ public partial class Game
         qNow = null; qPager = null; qPagerThen = null; HideScreens(); screen = "play"; promptCloseFrame = Time.frameCount;
         var go = qTravelOnClose; qTravelOnClose = null; if (go != null && Arrivals.ContainsKey(go)) Travel(go);
         RefreshHud();
+        ShowPendingAreaDone();
     }
+    // A boss beaten without pressing Continue (Esc, Leave or a reload) still owes its area card, which marks the area done and opens the next one.
+    int PendingAreaDone() { for (int n = 1; n <= 10; n++) if (Flag(BossFlag(n)) && !Flag(DoneFlag(n))) return n; return 0; }
+    void ShowPendingAreaDone() { int n = PendingAreaDone(); if (n > 0) ShowAreaDone(n); }
 
     public void ShowQBook()
     {

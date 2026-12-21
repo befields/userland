@@ -282,6 +282,11 @@ Button.lock:hover, Button.lock:focus { background-color: rgba(80, 200, 230, 0.45
 .slotrow { flex-wrap: wrap; }
 .slotrow > Label { flex-shrink: 1; flex-basis: 160px; flex-grow: 1; white-space: normal; }
 .slotbtns { flex-shrink: 0; margin-left: auto; }
+/* phones: the slot text gets its own full-width line above the buttons, instead of wrapping one word per line beside them */
+.phone .slotrow { flex-direction: column; align-items: stretch; }
+.phone .slotrow > Label { flex-basis: auto; flex-grow: 0; width: 100%; margin-bottom: 4px; }
+.phone .slotrow > Button { align-self: flex-start; }
+.phone .slotbtns { margin-left: 0; }
 
 /* attract (demo) mode label: the panel and gold of the HUD, so it reads in dark and light */
 .demowrap { position: absolute; left: 0; right: 0; bottom: 24%; align-items: center; }

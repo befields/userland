@@ -20,7 +20,9 @@ concurrency:
 #   - regenerates everything the repository's own tools make (the maps from tools/maps/make-maps.py,
 #     and userland.html from web/shell.html with tools/pack-web.mjs) and checks the committed files match;
 #   - runs every browser test group against the committed userland.html, the build players get.
-# A change to game/ must be built locally with npm run build and the new userland.html committed with it.
+#   - checks game-source.sha256 (written by npm run build) still matches game/, so a source change that
+#     was never rebuilt fails CI.
+# A change to game/ must be built locally with npm run build and the new userland.html and game-source.sha256 committed with it.
 
 jobs:
   build:
@@ -36,6 +38,10 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      # The Unity build can't be redone here, so check it was redone for the current game/ sources:
+      # npm run build stamps game-source.sha256 with a hash of game/, and this recomputes it.
+      - name: Check the committed build is from the current game/ sources
+        run: node tools/game-hash.mjs --check
       - name: Draw the maps
         run: python3 -I tools/maps/make-maps.py
       - name: Check the committed maps match

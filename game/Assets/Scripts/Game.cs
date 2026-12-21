@@ -63,7 +63,7 @@ public sealed partial class Game : MonoBehaviour
         I = this;
         Application.targetFrameRate = 60;
         LoadSettings();
-        var q = Platform.Query; booth = q.Contains("booth"); testing = q.Contains("test");
+        var q = Platform.Query; booth = q.Contains("booth"); testing = q.Contains("test") && Platform.Automated; // test hooks only under automation
         if (!cfg.motionSet && Platform.ReducedMotion) cfg.motion = false;
         Art.SetTheme(cfg.theme == "light");
         cam = new GameObject("Camera").AddComponent<Camera>(); cam.gameObject.AddComponent<AudioListener>(); /* without a listener Unity plays nothing */ cam.clearFlags = CameraClearFlags.SolidColor; cam.tag = "MainCamera";
@@ -78,14 +78,17 @@ public sealed partial class Game : MonoBehaviour
 
     // ---------- settings and saves ----------
     void LoadSettings() { var j = Platform.Get("userland-settings"); if (!string.IsNullOrEmpty(j)) try { cfg = JsonUtility.FromJson<Settings>(j) ?? new Settings(); } catch { cfg = new Settings(); } }
-    public void SaveSettings() => Platform.Set("userland-settings", JsonUtility.ToJson(cfg));
+    public void SaveSettings() { if (!Platform.Set("userland-settings", JsonUtility.ToJson(cfg))) SaveFailed(); }
+    float saveWarnAt = -999f;
+    void SaveFailed() { if (toastLabel == null || Time.unscaledTime - saveWarnAt < 30f) return; saveWarnAt = Time.unscaledTime; Toast("Couldn't save: this browser's storage is full or blocked. Progress since the last save may be lost."); }
     public static string SlotKey(int n) => "userland-slot-" + n;
     public SaveData ReadSlot(int n) { var j = Platform.Get(SlotKey(n)); if (string.IsNullOrEmpty(j)) return null; try { return JsonUtility.FromJson<SaveData>(j); } catch { return null; } }
     public void SaveGame()
     {
         if (booth || S.slot <= 0 || screen == "title") return;
         S.map = mapName; S.x = hero.x; S.y = hero.y; S.saved = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
-        Platform.Set(SlotKey(S.slot), JsonUtility.ToJson(S)); cfg.lastSlot = S.slot; SaveSettings();
+        if (!Platform.Set(SlotKey(S.slot), JsonUtility.ToJson(S))) { SaveFailed(); return; }
+        cfg.lastSlot = S.slot; SaveSettings();
     }
     public bool skipWelcome; // tests that start many games skip the welcome; the controls test sees it
     public void NewGame(int slot)
@@ -101,6 +104,7 @@ public sealed partial class Game : MonoBehaviour
         var d = ReadSlot(slot); if (d == null) { NewGame(slot); return; }
         S = d; S.slot = slot; if (Flag("boss") && !Flag("inc1")) IncidentSetup1(); if (Flag("hydra-gone") && !Flag("inc2")) IncidentSetup2();
         ClearWorld(); LoadMap(S.map); hero = new Vector2(S.x, S.y); if (!Walkable(hero)) hero = spawn; PlaceHero(true); StartPlay();
+        ShowPendingAreaDone();
     }
     void StartPlay() { ResetOverlays(); screen = "play"; HideScreens(); synth.Music(MusicHere()); RefreshHud(); }
     string MusicHere() => Look == "vault" ? (InBossRoom() && !Flag("boss") ? "boss" : "vault") : mapName == "bazaar" && InLair() && !Flag("hydra-gone") ? "boss" : "home";
@@ -776,6 +780,7 @@ public sealed partial class Game : MonoBehaviour
     [Serializable] class TestIn { public string cmd, text, value; public int x, y, n; public float f; }
     public void TestCmd(string json)
     {
+        if (!testing) return; // the hooks can unlock areas and fake progress, so players never get them
         var c = JsonUtility.FromJson<TestIn>(json);
         switch (c.cmd)
         {

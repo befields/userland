@@ -127,8 +127,33 @@ public partial class Game
         // replay what this save changed
         var log = FlagValue("q:fs", ""); if (log.Length == 0) return;
         qReplaying = true; var cwd0 = qCwd;
-        try { foreach (var entry in log.Split('\u001e')) { var k = entry.IndexOf('\u001f'); if (k < 0) continue; qCwd = entry.Substring(0, k); QRun(entry.Substring(k + 1)); } }
+        try { foreach (var entry in log.Split('\u001e')) { var k = entry.IndexOf('\u001f'); if (k < 0) continue; if (k == 0) { QRestorePath(entry.Substring(1)); continue; } qCwd = entry.Substring(0, k); QRun(entry.Substring(k + 1)); } }
         finally { qReplaying = false; qCwd = cwd0; }
+    }
+
+    // A world file that a task still needs comes back if the player deleted or moved it, so no puzzle is left without its file.
+    // Restores are logged with an empty folder so a reload replays them in order.
+    List<string> QRestoreFor(string answer)
+    {
+        var back = new List<string>(); if (string.IsNullOrEmpty(answer)) return back;
+        foreach (var w in answer.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (w.StartsWith("-")) continue; var abs = QAbs(w);
+            if (QExists(abs) || !QFiles.Any(f => f.path.TrimEnd('/') == abs)) continue;
+            QRestorePath(abs); back.Add(w.TrimEnd('/'));
+            var log = FlagValue("q:fs", ""); SetValue("q:fs", (log.Length > 0 ? log + "\u001e" : "") + "\u001f" + abs);
+        }
+        return back;
+    }
+    void QRestorePath(string abs)
+    {
+        foreach (var (path, text, mode, owner) in QFiles)
+        {
+            var p = path.TrimEnd('/'); if (p != abs && !p.StartsWith(abs + "/") || QExists(p)) continue;
+            bool dir = path.EndsWith("/"); var n = QMake(p, dir, owner);
+            if (!dir) n.text = path == "/home/you/.trash/journal.txt" ? QJournal() : text;
+            if (mode != null) n.mode = mode;
+        }
     }
 
     QNode QMake(string path, bool dir, string owner)

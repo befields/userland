@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; connect-src blob: data:; img-src blob: data:; media-src blob: data:; style-src 'unsafe-inline'; font-src data: blob:; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="dark light">
 <title>Userland</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1220; color: #e6edf6; touch-action: none; -webkit-user-select: none; user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1220; color: #e6edf6; touch-action: pinch-zoom; /* one finger plays; two fingers can still zoom small text */ -webkit-user-select: none; user-select: none; }
   body.light { background: #f3efe6; color: #1d2433; }
   #c { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; outline: none; }
   #load { position: fixed; inset: 0; display: grid; place-items: center; font: 600 clamp(16px, 2.2vw, 22px)/1.4 system-ui, sans-serif; text-align: center; padding: 24px; }
