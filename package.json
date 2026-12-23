@@ -8,6 +8,6 @@
     "pack": "node tools/pack-web.mjs",
     "test": "node tests/run-all.cjs"
   },
-  "devDependencies": { "puppeteer-core": "26.1.0" },
+  "devDependencies": { "puppeteer-core": "26.3.0" },
   "engines": { "node": ">=22" }
 }
